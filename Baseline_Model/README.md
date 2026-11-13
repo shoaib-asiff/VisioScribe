@@ -16,3 +16,4 @@ python3 Baseline_Model/baseline_model.py \
   --data data/processed/clean_dataset.csv \
   --metrics metrics/baseline_metrics.json
 ```
+

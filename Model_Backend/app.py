@@ -25,7 +25,7 @@ if trainer_dir not in sys.path:
 if current_dir not in sys.path:
     sys.path.insert(0, current_dir)
 
-load_dotenv()
+load_dotenv(os.path.join(current_dir, ".env"), override=True)
 load_dotenv(os.path.join(project_root, ".env"))
 load_dotenv(os.path.join(trainer_dir, ".env"))
 
@@ -168,6 +168,7 @@ def update_dataset():
 
 
 if __name__ == "__main__":
-    port = int(os.getenv("PORT", os.getenv("MODEL_PORT", 5000)))
+    port = int(os.getenv("PORT", 5001))
     logger.info("Starting VisioScribe Model Server on port %d...", port)
     app.run(host="0.0.0.0", port=port, debug=False)
+

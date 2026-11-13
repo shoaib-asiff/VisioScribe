@@ -102,3 +102,4 @@ def generate_caption_from_url(image_url: str, fallback_caption: str = "") -> str
             logger.warning("OpenRouter text enhancement fallback failed: %s", exc)
 
     return fallback_caption or "a photographic capture of an object in view"
+

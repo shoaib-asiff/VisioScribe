@@ -114,3 +114,4 @@ def append_sample_to_dagshub_s3(image_url: str, caption: str) -> dict:
         "saved_paths": saved_paths,
         "sample": {"image_url": image_url, "caption": caption},
     }
+
