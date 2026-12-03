@@ -51,9 +51,9 @@ export const addChat = asyncHandler(async (req, res) => {
     `Rephrase and Emphasize this: ${caption?.caption}`
   );
   endOpenRouterTimer();
-  if (!LLMResponse) {
+  const enhancedCaption = LLMResponse?.choices?.[0]?.message?.content;
+  if (!enhancedCaption) {
     dependencyErrorsTotal.inc({ dependency: "openrouter" });
-    throw new ApiError(500, "Unable to Generate Enhanced Caption");
   }
 
   const endCloudinaryTimer = dependencyDurationSeconds.startTimer({
@@ -86,7 +86,7 @@ export const addChat = asyncHandler(async (req, res) => {
   const chat = await Chat.create({
     name: req?.file?.filename,
     caption:
-      LLMResponse?.choices[0]?.message?.content.replaceAll("*", "") ||
+      (enhancedCaption ? enhancedCaption.replaceAll("*", "").trim() : "") ||
       caption?.caption,
     image: cloudImage?.url,
     owner: req?.user?._id || null,

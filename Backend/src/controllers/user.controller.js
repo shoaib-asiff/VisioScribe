@@ -80,10 +80,11 @@ export const login = asyncHandler(async (req, res) => {
   );
   if (!loggedInUser) throw new ApiError(500, "Unable to get User Detail");
 
+  const isHttps = req.secure || req.headers["x-forwarded-proto"] === "https";
   const options = {
     httpOnly: true,
-    secure: true,
-    sameSite: "None",
+    secure: isHttps,
+    sameSite: isHttps ? "None" : "Lax",
   };
 
   return res
@@ -120,10 +121,11 @@ export const refreshTokens = asyncHandler(async (req, res) => {
 
   const { refreshToken, accessToken } = generateAccessAndRefreshToken(user);
 
+  const isHttps = req.secure || req.headers["x-forwarded-proto"] === "https";
   const options = {
     httpOnly: true,
-    secure: true,
-    sameSite: "None",
+    secure: isHttps,
+    sameSite: isHttps ? "None" : "Lax",
   };
   res
     .status(200)
@@ -142,10 +144,11 @@ export const logout = asyncHandler(async (req, res) => {
     $unset: { refreshToken: 1 },
   });
 
+  const isHttps = req.secure || req.headers["x-forwarded-proto"] === "https";
   const options = {
     httpOnly: true,
-    secure: true,
-    sameSite: "None",
+    secure: isHttps,
+    sameSite: isHttps ? "None" : "Lax",
   };
   res
     .status(200)
