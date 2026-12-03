@@ -16,17 +16,17 @@ OPEN_ROUTER_MODEL = os.getenv("OPEN_ROUTER_MODEL", "meta-llama/llama-3.2-3b-inst
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
 
-def generate_caption_from_url(image_url: str, fallback_caption: str = "") -> str:
+def generate_caption_with_meta(image_url: str, fallback_caption: str = "") -> tuple[str, str]:
     """
     Generate a descriptive caption from an image URL using a free LLM on OpenRouter.
-    Falls back gracefully if OpenRouter key is unset or API call fails.
+    Returns (caption, status) where status is 'success' or 'fallback'.
     """
     api_key = os.getenv("OPEN_ROUTER_API_KEY", OPEN_ROUTER_API_KEY).strip()
     model = os.getenv("OPEN_ROUTER_MODEL", OPEN_ROUTER_MODEL).strip()
 
     if not api_key:
         logger.warning("OPEN_ROUTER_API_KEY not configured. Using fallback caption.")
-        return fallback_caption or "a high-resolution photograph of a natural scene"
+        return (fallback_caption or "a high-resolution photograph of a natural scene"), "fallback"
 
     headers = {
         "Authorization": f"Bearer {api_key}",
@@ -71,7 +71,7 @@ def generate_caption_from_url(image_url: str, fallback_caption: str = "") -> str
             if clean_caption.lower().startswith("caption:"):
                 clean_caption = clean_caption[8:].strip()
             logger.info("Successfully generated caption from OpenRouter: %s", clean_caption)
-            return clean_caption
+            return clean_caption, "success"
         else:
             logger.warning("OpenRouter API returned status %s: %s", response.status_code, response.text)
     except Exception as exc:
@@ -97,9 +97,14 @@ def generate_caption_from_url(image_url: str, fallback_caption: str = "") -> str
             if resp.status_code == 200:
                 result = resp.json()
                 content = result["choices"][0]["message"]["content"].strip()
-                return content.replace('"', "").replace("'", "").strip()
+                return content.replace('"', "").replace("'", "").strip(), "success"
         except Exception as exc:
             logger.warning("OpenRouter text enhancement fallback failed: %s", exc)
 
-    return fallback_caption or "a photographic capture of an object in view"
+    return (fallback_caption or "a photographic capture of an object in view"), "fallback"
 
+
+def generate_caption_from_url(image_url: str, fallback_caption: str = "") -> str:
+    """Backwards-compatible wrapper returning only the caption string."""
+    caption, _ = generate_caption_with_meta(image_url, fallback_caption=fallback_caption)
+    return caption

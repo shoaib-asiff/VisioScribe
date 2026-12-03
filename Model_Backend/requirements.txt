@@ -2,8 +2,10 @@ flask>=3.0.0
 flask-cors>=4.0.0
 requests>=2.31.0
 pillow>=10.0.0
+numpy<2
 pandas>=2.0.0
 python-dotenv>=1.0.0
 dagshub>=0.3.0
 boto3>=1.30.0
-
+prometheus-client>=0.20.0
+evidently>=0.7.0
