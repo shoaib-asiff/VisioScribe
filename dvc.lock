@@ -1,0 +1,124 @@
+schema: '2.0'
+stages:
+  data_validation:
+    cmd: python3 src/validate_data.py --input data/raw/dataset.csv --output 
+      data/processed/clean_dataset.csv
+    deps:
+    - path: data/raw/dataset.csv
+      hash: md5
+      md5: 275d6d06254522094c58db8600aed6fe
+      size: 1115
+    - path: src/validate_data.py
+      hash: md5
+      md5: 1361479b5eb6e2e39aae41f772c06580
+      size: 1908
+    outs:
+    - path: data/processed/clean_dataset.csv
+      hash: md5
+      md5: 275d6d06254522094c58db8600aed6fe
+      size: 1115
+  train_baseline:
+    cmd: python3 src/baseline_model.py --data data/processed/clean_dataset.csv 
+      --metrics metrics/baseline_metrics.json
+    deps:
+    - path: data/processed/clean_dataset.csv
+      hash: md5
+      md5: 275d6d06254522094c58db8600aed6fe
+      size: 1115
+    - path: src/baseline_model.py
+      hash: md5
+      md5: f26fac2a492c24dbe4b98662857363cd
+      size: 3868
+    params:
+      params.yaml:
+        repo:
+          owner: shoaib-asiff
+          name: VisioScribe
+          tracking_uri: https://dagshub.com/shoaib-asiff/VisioScribe.mlflow
+        train.baseline_model_name: VisioScribe-Baseline
+    outs:
+    - path: metrics/baseline_metrics.json
+      hash: md5
+      md5: 0f0771e3c04c78c41bc313b6fa14fbd1
+      size: 112
+  train_main:
+    cmd: python3 Model_Trainer/train.py
+    deps:
+    - path: Model_Trainer/captiongenerator_model.py
+      hash: md5
+      md5: 2b01d1bd6f53552d79c98d406eb0de82
+      size: 2674
+    - path: Model_Trainer/train.py
+      hash: md5
+      md5: c42118355bbd9c904f86d121edecd630
+      size: 9952
+    - path: data/processed/clean_dataset.csv
+      hash: md5
+      md5: 275d6d06254522094c58db8600aed6fe
+      size: 1115
+    params:
+      params.yaml:
+        repo:
+          owner: shoaib-asiff
+          name: VisioScribe
+          tracking_uri: https://dagshub.com/shoaib-asiff/VisioScribe.mlflow
+        train:
+          batch_size: 2
+          epochs: 1
+          learning_rate: 1e-05
+          weight_decay: 0.0001
+          model_name: VisioScribe-Caption-Model
+          baseline_model_name: VisioScribe-Baseline
+    outs:
+    - path: Model_Trainer/caption_model
+      hash: md5
+      md5: ad78970e525e6e6a28b4fd7580284148.dir
+      size: 1785370254
+      nfiles: 1
+  evaluate:
+    cmd: python3 src/evaluate.py --data data/processed/clean_dataset.csv 
+      --output metrics/eval_metrics.json
+    deps:
+    - path: metrics/baseline_metrics.json
+      hash: md5
+      md5: 0f0771e3c04c78c41bc313b6fa14fbd1
+      size: 112
+    - path: src/evaluate.py
+      hash: md5
+      md5: 953647bf9b61488912dfa6f96074430f
+      size: 3144
+    outs:
+    - path: metrics/eval_metrics.json
+      hash: md5
+      md5: c091a73ed862acb226179c7f8d496c35
+      size: 280
+  monitor_drift:
+    cmd: python3 monitoring/evidently_monitor.py --mode dataset --offline --json
+      monitoring/reports/evidently_metrics.json --html 
+      monitoring/reports/evidently_drift_report.html
+    deps:
+    - path: data/raw/dataset.csv
+      hash: md5
+      md5: 275d6d06254522094c58db8600aed6fe
+      size: 1115
+    - path: monitoring/build_reference.py
+      hash: md5
+      md5: f921665daef5a3d738c567ab1120c58a
+      size: 4149
+    - path: monitoring/evidently_monitor.py
+      hash: md5
+      md5: e16a0e77003b1c4ebdce7d83f1919e41
+      size: 12955
+    - path: monitoring/feature_extractor.py
+      hash: md5
+      md5: 18081ecf3e95e96d36c2ebf7d29d697c
+      size: 6894
+    outs:
+    - path: monitoring/reports/evidently_drift_report.html
+      hash: md5
+      md5: 58a0375a8af8e6eb5a3875c876a637b7
+      size: 4252190
+    - path: monitoring/reports/evidently_metrics.json
+      hash: md5
+      md5: da16641828505077f3bd13f3632bea88
+      size: 2947

@@ -52,16 +52,24 @@ def _auth_headers() -> Dict[str, str]:
 
 
 def fetch_dataset_from_dagshub() -> pd.DataFrame:
-    s3_client = get_repo_bucket_client(f"{DAGSHUB_REPO_OWNER}/{DAGSHUB_REPO_NAME}")
-    try:
-        s3_client.download_file(
-            Bucket=DAGSHUB_REPO_NAME,
-            Key=DATASET_CSV_PATH,
-            Filename=DATASET_CSV_PATH
-        )
-    except ClientError as c:
-        print(f"Failed to Fetch DataSets: {c}")
-        return
+    if not os.path.exists(DATASET_CSV_PATH):
+        try:
+            s3_client = get_repo_bucket_client(f"{DAGSHUB_REPO_OWNER}/{DAGSHUB_REPO_NAME}")
+            s3_client.download_file(
+                Bucket=DAGSHUB_REPO_NAME,
+                Key=DATASET_CSV_PATH,
+                Filename=DATASET_CSV_PATH
+            )
+        except Exception as c:
+            logger.info("Could not download CSV from DagsHub: %s. Using local dataset.", c)
+
+    if not os.path.exists(DATASET_CSV_PATH):
+        for candidate in ["data/processed/clean_dataset.csv", "data/raw/dataset.csv"]:
+            if os.path.exists(candidate):
+                import shutil
+                shutil.copy(candidate, DATASET_CSV_PATH)
+                logger.info("Using local dataset from %s", candidate)
+                break
 
     if not os.path.exists(DATASET_CSV_PATH):
         raise RuntimeError(f"Failed to fetch CSV from DagsHub")
@@ -194,15 +202,19 @@ def train_model(
             logger.info("Epoch %d/%d - loss: %.4f", epoch + 1, NUM_EPOCHS, epoch_loss)
 
         # Persist model locally then log to MLflow
-        artifact_path = "caption_model"
+        artifact_path = os.path.join(os.path.dirname(__file__), "caption_model")
         os.makedirs(artifact_path, exist_ok=True)
+        os.makedirs("caption_model", exist_ok=True)
         model_file = os.path.join(artifact_path, "model.pt")
         torch.save(caption_gen.model.state_dict(), model_file)
+        if artifact_path != "caption_model":
+            import shutil
+            shutil.copy(model_file, "caption_model/model.pt")
 
         mlflow.log_artifact(model_file, artifact_path="caption_model")
 
         logger.info("Training complete. Run ID: %s", run.info.run_id)
-        return {"run_id": run.info.run_id, "model_name": model_name}
+        return {"run_id": run.info.run_id, "model_name": model_name, "artifact_uri": f"runs:/{run.info.run_id}/caption_model"}
 
 
 def register_model_on_mlflow(run_id: str, model_name: str, artifact_uri: str, stage: str = "Production") -> Dict[str, str]:

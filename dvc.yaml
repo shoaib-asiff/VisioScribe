@@ -41,3 +41,16 @@ stages:
       - metrics/eval_metrics.json:
           cache: false
 
+  monitor_drift:
+    cmd: python3 monitoring/evidently_monitor.py --mode dataset --offline --json monitoring/reports/evidently_metrics.json --html monitoring/reports/evidently_drift_report.html
+    deps:
+      - monitoring/evidently_monitor.py
+      - monitoring/feature_extractor.py
+      - monitoring/build_reference.py
+      - data/raw/dataset.csv
+    metrics:
+      - monitoring/reports/evidently_metrics.json:
+          cache: false
+    outs:
+      - monitoring/reports/evidently_drift_report.html:
+          cache: false

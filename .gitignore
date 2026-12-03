@@ -3,6 +3,8 @@
 !.env.example
 venv/
 venv
+dataset.csv
+**/dataset.csv
 /Backend/node_modules
 /Backend/.env
 /.vscode
@@ -29,8 +31,7 @@ caption_model/
 data/processed/
 metrics/
 
-caption_model/
-
-# DVC generated data & artifacts
-data/processed/
-metrics/
+# Runtime monitoring telemetry & generated reports
+monitoring/data/production_logs.csv
+monitoring/reports/*.html
+monitoring/reports/*.json
