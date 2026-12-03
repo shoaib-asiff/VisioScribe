@@ -124,6 +124,12 @@ def get_caption_generator():
     if not blip_loaded:
         try:
             logger.info("Initializing BLIP CaptionGenerator from Model_Trainer...")
+            dagshub_owner = os.getenv("DAGSHUB_REPO_OWNER", "shoaib-asiff")
+            dagshub_token = os.getenv("DAGSHUB_TOKEN", "")
+            if dagshub_token:
+                os.environ.setdefault("MLFLOW_TRACKING_USERNAME", dagshub_owner)
+                os.environ.setdefault("MLFLOW_TRACKING_PASSWORD", dagshub_token)
+
             from captiongenerator_model import CaptionGenerator
 
             blip_generator = CaptionGenerator()
@@ -136,6 +142,10 @@ def get_caption_generator():
             blip_loaded = False
             BLIP_LOADED_GAUGE.set(0)
     return blip_generator
+
+
+if os.getenv("SKIP_BLIP_LOAD", "").lower() not in ("1", "true", "yes") and os.getenv("PRELOAD_BLIP", "1").lower() in ("1", "true", "yes"):
+    get_caption_generator()
 
 
 @app.before_request
@@ -347,10 +357,6 @@ def update_dataset():
         )
         CAPTION_WORD_COUNT.observe(record["caption_word_count"])
         CAPTION_CHAR_LENGTH.observe(record["caption_char_len"])
-
-        _inference_count += 1
-        if AUTO_REFRESH_EVERY_N > 0 and (_inference_count % AUTO_REFRESH_EVERY_N == 0):
-            _trigger_background_evidently_refresh()
 
         return jsonify({
             "status": 200,

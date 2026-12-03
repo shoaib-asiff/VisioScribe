@@ -3,17 +3,37 @@ VisioScribe - OpenRouter Client Helper
 Interacts with OpenRouter free LLMs to generate/enhance captions from image URLs.
 """
 
+import logging
 import os
 import requests
-import logging
 from dotenv import load_dotenv
 
 load_dotenv()
 logger = logging.getLogger(__name__)
 
 OPEN_ROUTER_API_KEY = os.getenv("OPEN_ROUTER_API_KEY", "")
-OPEN_ROUTER_MODEL = os.getenv("OPEN_ROUTER_MODEL", "meta-llama/llama-3.2-3b-instruct:free")
+OPEN_ROUTER_MODEL = os.getenv("OPEN_ROUTER_MODEL", "nvidia/nemotron-nano-12b-v2-vl:free")
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+
+VISION_FALLBACK_MODELS = [
+    "google/gemma-4-26b-a4b-it:free",
+    "google/gemma-4-31b-it:free",
+    "particle-ai/particle-1:free",
+]
+
+
+def _extract_clean_content(result: dict) -> str:
+    choices = result.get("choices") or []
+    if not choices:
+        return ""
+    message = choices[0].get("message") or {}
+    raw_content = message.get("content")
+    if not isinstance(raw_content, str):
+        return ""
+    clean = raw_content.strip().replace('"', "").replace("'", "").strip()
+    if clean.lower().startswith("caption:"):
+        clean = clean[8:].strip()
+    return clean
 
 
 def generate_caption_with_meta(image_url: str, fallback_caption: str = "") -> tuple[str, str]:
@@ -22,7 +42,7 @@ def generate_caption_with_meta(image_url: str, fallback_caption: str = "") -> tu
     Returns (caption, status) where status is 'success' or 'fallback'.
     """
     api_key = os.getenv("OPEN_ROUTER_API_KEY", OPEN_ROUTER_API_KEY).strip()
-    model = os.getenv("OPEN_ROUTER_MODEL", OPEN_ROUTER_MODEL).strip()
+    configured_model = os.getenv("OPEN_ROUTER_MODEL", OPEN_ROUTER_MODEL).strip()
 
     if not api_key:
         logger.warning("OPEN_ROUTER_API_KEY not configured. Using fallback caption.")
@@ -35,7 +55,6 @@ def generate_caption_with_meta(image_url: str, fallback_caption: str = "") -> tu
         "X-Title": "VisioScribe",
     }
 
-    # Attempt 1: Multimodal Vision Prompt (works with vision-capable free models)
     prompt_messages = [
         {
             "role": "user",
@@ -55,32 +74,32 @@ def generate_caption_with_meta(image_url: str, fallback_caption: str = "") -> tu
         }
     ]
 
-    payload = {
-        "model": model,
-        "messages": prompt_messages,
-        "max_tokens": 100,
-        "temperature": 0.4,
-    }
+    candidate_models = [configured_model] + [m for m in VISION_FALLBACK_MODELS if m != configured_model]
 
-    try:
-        response = requests.post(OPENROUTER_URL, headers=headers, json=payload, timeout=20)
-        if response.status_code == 200:
-            result = response.json()
-            content = result["choices"][0]["message"]["content"].strip()
-            clean_caption = content.replace('"', "").replace("'", "").strip()
-            if clean_caption.lower().startswith("caption:"):
-                clean_caption = clean_caption[8:].strip()
-            logger.info("Successfully generated caption from OpenRouter: %s", clean_caption)
-            return clean_caption, "success"
-        else:
-            logger.warning("OpenRouter API returned status %s: %s", response.status_code, response.text)
-    except Exception as exc:
-        logger.warning("OpenRouter vision request failed: %s", exc)
+    for candidate_model in candidate_models:
+        payload = {
+            "model": candidate_model,
+            "messages": prompt_messages,
+            "max_tokens": 100,
+            "temperature": 0.4,
+        }
+        try:
+            response = requests.post(OPENROUTER_URL, headers=headers, json=payload, timeout=20)
+            if response.status_code == 200:
+                clean_caption = _extract_clean_content(response.json())
+                if clean_caption:
+                    logger.info("Successfully generated caption from OpenRouter (%s): %s", candidate_model, clean_caption)
+                    return clean_caption, "success"
+                logger.warning("OpenRouter (%s) returned empty/null content.", candidate_model)
+            else:
+                logger.warning("OpenRouter (%s) returned status %s: %s", candidate_model, response.status_code, response.text[:200])
+        except Exception as exc:
+            logger.warning("OpenRouter vision request failed (%s): %s", candidate_model, exc)
 
-    # Attempt 2: Text prompt enhancement (if vision request failed or model is text-only)
+    # Attempt 2: Text prompt enhancement (if vision request failed)
     if fallback_caption:
         text_payload = {
-            "model": model,
+            "model": configured_model,
             "messages": [
                 {
                     "role": "user",
@@ -95,9 +114,9 @@ def generate_caption_with_meta(image_url: str, fallback_caption: str = "") -> tu
         try:
             resp = requests.post(OPENROUTER_URL, headers=headers, json=text_payload, timeout=15)
             if resp.status_code == 200:
-                result = resp.json()
-                content = result["choices"][0]["message"]["content"].strip()
-                return content.replace('"', "").replace("'", "").strip(), "success"
+                clean = _extract_clean_content(resp.json())
+                if clean:
+                    return clean, "success"
         except Exception as exc:
             logger.warning("OpenRouter text enhancement fallback failed: %s", exc)
 

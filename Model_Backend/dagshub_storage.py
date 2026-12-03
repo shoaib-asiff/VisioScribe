@@ -53,9 +53,11 @@ def append_sample_to_dagshub_s3(image_url: str, caption: str) -> dict:
     s3_client = None
     try:
         from dagshub import get_repo_bucket_client
+        from dagshub.auth import add_app_token
 
         if token:
             os.environ["DAGSHUB_TOKEN"] = token
+            add_app_token(token)
             s3_client = get_repo_bucket_client(f"{repo_owner}/{repo_name}")
             try:
                 buffer = io.BytesIO()
