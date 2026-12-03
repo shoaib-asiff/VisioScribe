@@ -1,4 +1,3 @@
-version: '3.9'
 services:
   frontend:
     image: visioscribe/frontend:v1
@@ -12,6 +11,7 @@ services:
     restart: unless-stopped
     networks:
       - visioscribe-network
+
   backend:
     image: visioscribe/backend:v2
     build: ./Backend
@@ -24,16 +24,64 @@ services:
     restart: unless-stopped
     networks:
       - visioscribe-network
+
   model:
     image: visioscribe/model:v3
-    build: ./Model/Caption-Generator-Model
+    build:
+      context: .
+      dockerfile: ./Model_Backend/Dockerfile
     env_file:
-      - ./Model/Caption-Generator-Model/.env
+      - ./Model_Backend/.env
     ports:
-      - "5000:5000"
+      - "5001:5001"
     restart: unless-stopped
     networks:
       - visioscribe-network
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: visioscribe-prometheus-full
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.docker.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--web.enable-lifecycle"
+    depends_on:
+      - backend
+      - model
+    restart: unless-stopped
+    networks:
+      - visioscribe-network
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: visioscribe-grafana-full
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/var/lib/grafana/dashboards/visioscribe_monitoring.json
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+    networks:
+      - visioscribe-network
+
+volumes:
+  prometheus_data:
+  grafana_data:
+
 networks:
   visioscribe-network:
     driver: bridge
