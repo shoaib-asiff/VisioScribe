@@ -1,0 +1,122 @@
+name: CT — Scheduled Drift Audit & Model Retraining
+
+on:
+  schedule:
+    - cron: "0 2 * * 0" # Every Sunday at 02:00 UTC
+  workflow_dispatch:
+    inputs:
+      max_fallback_ratio:
+        description: "Maximum allowed fallback caption ratio before blocking retraining (0.0-1.0)"
+        required: false
+        default: "0.25"
+      trigger_ecs_training:
+        description: "Launch ECS Fargate trainer task if quality gate passes"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: eu-north-1
+  ECS_CLUSTER: visioscribe-cluster
+  TRAINER_TASK_DEF: visioscribe-trainer-task
+
+jobs:
+  drift-and-quality-gate:
+    name: Dataset Quality & Evidently Drift Gate
+    runs-on: ubuntu-latest
+    outputs:
+      quality_passed: ${{ steps.gate.outputs.passed }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.10
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+
+      - name: Install monitoring dependencies
+        run: |
+          pip install --upgrade pip
+          pip install "numpy==1.26.4" "pandas>=2.0.0" "pillow>=10.0.0" \
+            "requests>=2.31.0" "python-dotenv>=1.0.0" "evidently>=0.7.0" "mlflow>=2.10.0"
+
+      - name: Validate dataset & run Evidently audit
+        env:
+          DAGSHUB_REPO_OWNER: ${{ vars.DAGSHUB_REPO_OWNER || 'shoaib-asiff' }}
+          DAGSHUB_REPO_NAME: ${{ vars.DAGSHUB_REPO_NAME || 'VisioScribe' }}
+          DAGSHUB_TOKEN: ${{ secrets.DAGSHUB_TOKEN }}
+          MLFLOW_TRACKING_URI: "https://dagshub.com/shoaib-asiff/VisioScribe.mlflow"
+        run: |
+          python src/validate_data.py --input data/raw/dataset.csv --output data/processed/clean_dataset.csv
+          LOG_FLAG=""
+          if [ -n "$DAGSHUB_TOKEN" ]; then LOG_FLAG="--log-mlflow"; fi
+          python monitoring/evidently_monitor.py \
+            --mode dataset \
+            --offline \
+            $LOG_FLAG \
+            --json monitoring/reports/evidently_metrics.json \
+            --html monitoring/reports/evidently_drift_report.html
+
+      - name: Evaluate retraining quality gate
+        id: gate
+        env:
+          MAX_FALLBACK: ${{ inputs.max_fallback_ratio || '0.25' }}
+        run: |
+          python - << 'EOF'
+          import json, os
+          with open("monitoring/reports/evidently_metrics.json") as f:
+              s = json.load(f)
+          max_fb = float(os.environ["MAX_FALLBACK"])
+          fb = float(s.get("fallback_caption_ratio", 0.0))
+          passed = fb <= max_fb
+          print(f"Fallback ratio: {fb:.2%} (max allowed: {max_fb:.2%}) -> passed={passed}")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write(f"passed={'true' if passed else 'false'}\n")
+          EOF
+
+      - name: Upload Evidently audit artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ct-evidently-audit
+          path: |
+            monitoring/reports/evidently_drift_report.html
+            monitoring/reports/evidently_metrics.json
+
+  trigger-aws-retraining:
+    name: Trigger ECS Fargate BLIP Fine-Tuning
+    needs: drift-and-quality-gate
+    runs-on: ubuntu-latest
+    if: >-
+      needs.drift-and-quality-gate.outputs.quality_passed == 'true' &&
+      (inputs.trigger_ecs_training == true || github.event_name == 'schedule') &&
+      (secrets.AWS_ROLE_TO_ASSUME != '' || secrets.AWS_ACCESS_KEY_ID != '')
+    steps:
+      - name: Configure AWS credentials (OIDC Role)
+        if: ${{ secrets.AWS_ROLE_TO_ASSUME != '' }}
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_TO_ASSUME }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Configure AWS credentials (IAM Access Key)
+        if: ${{ secrets.AWS_ROLE_TO_ASSUME == '' && secrets.AWS_ACCESS_KEY_ID != '' }}
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Run ECS Fargate training task
+        run: |
+          aws ecs run-task \
+            --cluster "$ECS_CLUSTER" \
+            --task-definition "$TRAINER_TASK_DEF" \
+            --launch-type FARGATE \
+            --network-configuration "awsvpcConfiguration={subnets=[${{ vars.ECS_SUBNET_ID || 'subnet-05c26288cc8d0a6c3' }}],securityGroups=[${{ vars.ECS_SECURITY_GROUP_ID || 'sg-0edb672f3f5a86806' }}],assignPublicIp=ENABLED}" \
+            --region "$AWS_REGION"

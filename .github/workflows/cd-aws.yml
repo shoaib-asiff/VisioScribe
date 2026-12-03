@@ -1,0 +1,193 @@
+name: CD — Build & Deploy to AWS (ECR + ECS / EC2)
+
+on:
+  workflow_run:
+    workflows: ["CI — Build, Test & Evidently Drift Gate"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy_target:
+        description: "AWS deployment target"
+        required: true
+        default: "ecs"
+        type: choice
+        options:
+          - ecr-only
+          - ecs
+          - ec2
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: eu-north-1
+  ECS_CLUSTER: visioscribe-cluster
+
+jobs:
+  build-and-push-ecr:
+    name: Build & Push Docker Images to Amazon ECR
+    runs-on: ubuntu-latest
+    if: >-
+      (github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.conclusion == 'success') &&
+      (secrets.AWS_ROLE_TO_ASSUME != '' || secrets.AWS_ACCESS_KEY_ID != '')
+    outputs:
+      ecr_registry: ${{ steps.login-ecr.outputs.registry }}
+      image_tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compute image tag
+        id: meta
+        run: echo "tag=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Configure AWS credentials (OIDC Role)
+        if: ${{ secrets.AWS_ROLE_TO_ASSUME != '' }}
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_TO_ASSUME }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Configure AWS credentials (IAM Access Key)
+        if: ${{ secrets.AWS_ROLE_TO_ASSUME == '' && secrets.AWS_ACCESS_KEY_ID != '' }}
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Ensure ECR repositories exist
+        run: |
+          for repo in visioscribe/frontend visioscribe/backend visioscribe/model visioscribe/trainer; do
+            aws ecr describe-repositories --repository-names "$repo" --region "$AWS_REGION" >/dev/null 2>&1 || \
+              aws ecr create-repository --repository-name "$repo" --region "$AWS_REGION"
+          done
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build & Push Frontend Image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ steps.login-ecr.outputs.registry }}/visioscribe/frontend:${{ steps.meta.outputs.tag }}
+            ${{ steps.login-ecr.outputs.registry }}/visioscribe/frontend:latest
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
+
+      - name: Build & Push Backend Image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./Backend
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ steps.login-ecr.outputs.registry }}/visioscribe/backend:${{ steps.meta.outputs.tag }}
+            ${{ steps.login-ecr.outputs.registry }}/visioscribe/backend:latest
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+
+      - name: Build & Push Model_Backend Image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Model_Backend/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ steps.login-ecr.outputs.registry }}/visioscribe/model:${{ steps.meta.outputs.tag }}
+            ${{ steps.login-ecr.outputs.registry }}/visioscribe/model:latest
+          cache-from: type=gha,scope=model
+          cache-to: type=gha,mode=max,scope=model
+
+      - name: Build & Push Model_Trainer Image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./Model_Trainer
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ steps.login-ecr.outputs.registry }}/visioscribe/trainer:${{ steps.meta.outputs.tag }}
+            ${{ steps.login-ecr.outputs.registry }}/visioscribe/trainer:latest
+          cache-from: type=gha,scope=trainer
+          cache-to: type=gha,mode=max,scope=trainer
+
+  deploy-ecs:
+    name: Roll Out Updated Services on AWS ECS Fargate
+    needs: build-and-push-ecr
+    runs-on: ubuntu-latest
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.deploy_target == 'ecs') ||
+      (github.event_name != 'workflow_dispatch' && vars.DEPLOY_TARGET == 'ecs')
+    steps:
+      - name: Configure AWS credentials (OIDC Role)
+        if: ${{ secrets.AWS_ROLE_TO_ASSUME != '' }}
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_TO_ASSUME }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Configure AWS credentials (IAM Access Key)
+        if: ${{ secrets.AWS_ROLE_TO_ASSUME == '' && secrets.AWS_ACCESS_KEY_ID != '' }}
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Force new ECS Fargate deployments
+        run: |
+          for svc in visioscribe-frontend visioscribe-backend visioscribe-model-service-1; do
+            echo "Deploying ECS service: $svc"
+            aws ecs update-service \
+              --cluster "$ECS_CLUSTER" \
+              --service "$svc" \
+              --force-new-deployment \
+              --region "$AWS_REGION"
+          done
+
+      - name: Wait for ECS services to stabilize
+        run: |
+          aws ecs wait services-stable \
+            --cluster "$ECS_CLUSTER" \
+            --services visioscribe-frontend visioscribe-backend visioscribe-model-service-1 \
+            --region "$AWS_REGION"
+
+  deploy-ec2:
+    name: Deploy Updated Stack to AWS EC2 (Docker Compose)
+    needs: build-and-push-ecr
+    runs-on: ubuntu-latest
+    if: >-
+      ((github.event_name == 'workflow_dispatch' && inputs.deploy_target == 'ec2') ||
+      (github.event_name != 'workflow_dispatch' && vars.DEPLOY_TARGET == 'ec2')) &&
+      secrets.EC2_HOST != '' && secrets.EC2_SSH_KEY != ''
+    steps:
+      - name: Deploy over SSH to EC2
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER || 'ubuntu' }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            set -e
+            cd ~/VisioScribe
+            git pull origin main
+            export ECR_URI="${{ needs.build-and-push-ecr.outputs.ecr_registry }}"
+            export IMAGE_TAG="${{ needs.build-and-push-ecr.outputs.image_tag }}"
+            aws ecr get-login-password --region eu-north-1 | docker login --username AWS --password-stdin "$ECR_URI"
+            docker compose -f docker-compose.prod.yml pull
+            docker compose -f docker-compose.prod.yml up -d
+            sleep 5
+            curl -fsS http://127.0.0.1:4000/api/v1/health/health-check
+            curl -fsS http://127.0.0.1:5001/health
+            docker image prune -f
