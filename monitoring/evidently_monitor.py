@@ -235,6 +235,10 @@ def run_evidently_monitoring(
     if mode == "production":
         if os.path.exists(production_logs_path) and os.path.getsize(production_logs_path) > 0:
             curr_df = pd.read_csv(production_logs_path)
+            if "endpoint" in curr_df.columns:
+                caption_rows = curr_df[curr_df["endpoint"] == "/caption"]
+                if not caption_rows.empty:
+                    curr_df = caption_rows.reset_index(drop=True)
         else:
             # Bootstrap from current raw dataset until live traffic arrives
             effective_mode = "dataset_bootstrap"
