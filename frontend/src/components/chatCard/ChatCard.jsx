@@ -1,26 +1,33 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
-import { axiosInstance } from "../../axios/axios.js";
-import { Container } from "../container/Container.jsx";
-import { Error } from "../Error.jsx";
+import { useNavigate, useParams, Link } from "react-router-dom";
 import { useSelector } from "react-redux";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  ArrowLeft,
+  Check,
+  Clock,
+  Copy,
+  ExternalLink,
+  History,
+  ImageOff,
+  Maximize2,
+  Sparkles,
+  X,
+} from "lucide-react";
+import { axiosInstance } from "../../axios/axios.js";
+import { Error } from "../Error.jsx";
 import { MainLoading } from "../MainLoading.jsx";
-import { Link } from "react-router-dom";
-import { 
-  ArrowLeft, 
-  User, 
-  Cpu, 
-  Clock, 
-  Image as ImageIcon, 
-  MessageSquare, 
-  FileWarning 
-} from 'lucide-react';
+import { Button } from "../Button.jsx";
+import { TiltCard } from "../TiltCard.jsx";
+import { Scene3D } from "../Scene3D.jsx";
 
 export function ChatCard() {
   const [error, setError] = useState("");
   const { chatId } = useParams();
   const [chat, setChat] = useState({});
   const [isLoading, setIsLoading] = useState(true);
+  const [copied, setCopied] = useState(false);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   const isLogin = useSelector((state) => state?.auth?.loginStatus);
   const navigate = useNavigate();
 
@@ -35,25 +42,34 @@ export function ChatCard() {
             : `/api/v1/chat/view-chat-guest/${chatId}`
         );
         if (chatResponse?.status === 200) {
-          console.log(chatResponse);
-          setChat(chatResponse?.data);
+          setChat(chatResponse?.data || {});
         } else {
-          setError(chatResponse?.message);
+          setError(chatResponse?.message || "Unable to load caption");
         }
       } catch (err) {
-        setError(err?.message || "Failed to load chat");
+        setError(err?.message || "Failed to load caption");
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchChat();
-  }, [chatId]);
+  }, [chatId, isLogin]);
+
+  const handleCopyCaption = async () => {
+    if (!chat?.caption) return;
+    try {
+      await navigator.clipboard.writeText(chat.caption);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2200);
+    } catch {
+      setError("Could not copy caption to clipboard");
+    }
+  };
 
   const formatDate = (dateString) => {
     if (!dateString) return "";
-    const date = new Date(dateString);
-    return date.toLocaleString("en-US", {
+    return new Date(dateString).toLocaleString("en-US", {
       month: "short",
       day: "numeric",
       year: "numeric",
@@ -62,171 +78,221 @@ export function ChatCard() {
     });
   };
 
+  const wordCount = chat?.caption
+    ? chat.caption.trim().split(/\s+/).filter(Boolean).length
+    : 0;
+  const charCount = chat?.caption ? chat.caption.trim().length : 0;
+
+  if (isLoading) {
+    return <MainLoading />;
+  }
+
   return (
-     <Container className="min-h-screen pt-24 pb-16 px-4 sm:px-6 lg:px-8">
-      
+    <div className="relative min-h-screen pt-28 pb-20 px-4 sm:px-6 lg:px-8 bg-[#06070c] overflow-hidden">
+      <Scene3D
+        variant="ambient"
+        className="fixed inset-0 w-full h-full z-0 opacity-45"
+      />
       {error && <Error error={error} />}
-      
-      {isLoading ? (
-        <MainLoading />
-      ) : (
-        <>
-          <div className="max-w-4xl mx-auto w-full">
-            
-            {/* --- ADDED GO BACK BUTTON --- */}
-            <div className="mb-8 relative z-10 flex items-center">
+
+      <div className="relative z-10 max-w-6xl mx-auto">
+        {/* Top Breadcrumb Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="inline-flex items-center gap-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 px-4 py-2 text-xs font-semibold text-slate-300 hover:text-white transition-all cursor-pointer"
+          >
+            <ArrowLeft size={15} />
+            Back
+          </button>
+
+          <div className="flex items-center gap-2.5">
+            {isLogin && (
               <Link
-                to="#"
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigate(-1);
-                }}
-                className="group relative inline-flex items-center gap-3 px-5 py-2.5 text-xs font-bold font-mono uppercase tracking-widest rounded-sm transition-all duration-300
-                       text-cyan-400 border border-cyan-900/50 bg-[#0a111e] hover:bg-cyan-950/30 hover:border-cyan-500/50 hover:shadow-[0_0_15px_rgba(6,182,212,0.15)]"
+                to="/history"
+                className="inline-flex items-center gap-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 px-4 py-2 text-xs font-semibold text-slate-300 hover:text-white transition-all"
               >
-                <div className="absolute inset-0 bg-cyan-400/5 -translate-x-full group-hover:translate-x-0 transition-transform duration-300 origin-left"></div>
-                <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform duration-300" />
-                <span>Return_To_Index</span>
+                <History size={14} />
+                All History
               </Link>
-            </div>
-            {/* --- END GO BACK BUTTON --- */}
-
-            {/* Header */}
-            <div className="text-center mb-12 relative">
-              <div className="inline-flex items-center justify-center gap-3 mb-2 px-4 py-1 border-t border-b border-cyan-900/30 bg-cyan-950/10">
-                 <div className="w-1 h-1 bg-cyan-500"></div>
-                 <span className="text-[10px] font-mono text-cyan-500/70 uppercase tracking-[0.3em]">Secure_Log_Viewer</span>
-                 <div className="w-1 h-1 bg-cyan-500"></div>
-              </div>
-              
-              <h1 className="relative text-3xl sm:text-4xl font-bold text-white font-mono tracking-tighter uppercase glitch-text">
-                Chat <span className="text-transparent bg-clip-text bg-linear-to-r from-cyan-400 to-purple-400">Details</span>
-              </h1>
-            </div>
-
-            {/* Chat Messages Container */}
-            <div className="space-y-12">
-              
-              {/* User Message - Image on the Right */}
-              {chat?.image && (
-                <div className="flex justify-end items-start gap-4 group">
-                  <div className="flex flex-col items-end max-w-[85%] sm:max-w-[70%]">
-                    
-                    {/* Message Bubble (Tech Frame) */}
-                    <div className="relative p-1 bg-[#0a111e] border border-cyan-900/50 hover:border-cyan-500/50 transition-colors duration-500 shadow-xl">
-                      {/* Corner Accents */}
-                      <div className="absolute top-0 right-0 w-3 h-3 border-t border-r border-cyan-500"></div>
-                      <div className="absolute bottom-0 left-0 w-3 h-3 border-b border-l border-cyan-500"></div>
-                      
-                      {/* Header Label */}
-                      <div className="flex justify-between items-center bg-[#0d1626] px-3 py-1 mb-1 border-b border-cyan-900/30">
-                          <span className="text-[10px] font-mono text-cyan-500">IMG_DATA_PACKET</span>
-                          <ImageIcon size={10} className="text-cyan-500" />
-                      </div>
-
-                      <div className="relative overflow-hidden group-hover:shadow-[0_0_20px_rgba(6,182,212,0.2)] transition-all duration-500">
-                        {/* Scanline Overlay */}
-                        <div className="absolute inset-0 bg-[linear-gradient(transparent_50%,rgba(0,0,0,0.5)_50%)] bg-size-[100%_4px] opacity-20 pointer-events-none z-10"></div>
-                        <div className="absolute inset-0 bg-cyan-500/10 mix-blend-overlay pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                        
-                        <img
-                          src={chat.image}
-                          alt={chat?.name || "User image"}
-                          className="w-full h-auto max-h-96 object-cover opacity-90 group-hover:opacity-100 transition-opacity"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Timestamp */}
-                    {chat?.createdAt && (
-                      <div className="flex items-center gap-2 mt-2 px-1">
-                        <Clock size={10} className="text-slate-500" />
-                        <span className="text-[10px] font-mono text-slate-500 uppercase tracking-wider">
-                          TS: {formatDate(chat.createdAt)}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* User Avatar (Hexagon) */}
-                  <div className="shrink-0 mt-2">
-                     <div className="relative w-10 h-10 flex items-center justify-center">
-                        <div className="absolute inset-0 bg-[#0a111e] border border-cyan-500/50 clip-path-hexagon" style={{clipPath: "polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)"}}></div>
-                        <User size={18} className="text-cyan-400 relative z-10" />
-                     </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Bot Message - Caption on the Left */}
-              {chat?.caption && (
-                <div className="flex justify-start items-start gap-4 group">
-                  {/* Bot Avatar (Hexagon) */}
-                  <div className="shrink-0 mt-2">
-                     <div className="relative w-10 h-10 flex items-center justify-center">
-                        <div className="absolute inset-0 bg-[#0a111e] border border-purple-500/50 clip-path-hexagon" style={{clipPath: "polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)"}}></div>
-                        <Cpu size={18} className="text-purple-400 relative z-10" />
-                     </div>
-                  </div>
-
-                  <div className="flex flex-col items-start max-w-[85%] sm:max-w-[70%]">
-                    {/* Message Bubble (Terminal Style) */}
-                    <div className="relative p-1 bg-[#0a111e] border border-purple-900/50 hover:border-purple-500/50 transition-colors duration-500 shadow-xl">
-                       {/* Corner Accents */}
-                       <div className="absolute top-0 left-0 w-3 h-3 border-t border-l border-purple-500"></div>
-                       <div className="absolute bottom-0 right-0 w-3 h-3 border-b border-r border-purple-500"></div>
-
-                       {/* Header Label */}
-                      <div className="flex justify-between items-center bg-[#130f1f] px-3 py-1 mb-1 border-b border-purple-900/30">
-                          <span className="text-[10px] font-mono text-purple-400">ANALYSIS_RESULT</span>
-                          <MessageSquare size={10} className="text-purple-400" />
-                      </div>
-
-                      <div className="relative p-4 bg-[#0e0b16]">
-                        {/* Typing Cursor Decoration */}
-                        <div className="flex items-start gap-3">
-                          <div className="mt-1 text-purple-500 shrink-0">
-                             <span className="font-mono text-xs opacity-70">&gt;</span>
-                          </div>
-                          <p className="text-slate-300 text-sm sm:text-base font-mono leading-relaxed opacity-90">
-                            {chat.caption}
-                            <span className="inline-block w-2 h-4 bg-purple-500 ml-1 animate-pulse align-middle"></span>
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Timestamp */}
-                    {chat?.createdAt && (
-                      <div className="flex items-center gap-2 mt-2 px-1">
-                        <Clock size={10} className="text-slate-500" />
-                        <span className="text-[10px] font-mono text-slate-500 uppercase tracking-wider">
-                          TS: {formatDate(chat.createdAt)}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Empty State */}
-              {!chat?.image && !chat?.caption && (
-                <div className="text-center py-20 border border-dashed border-cyan-900/30 bg-cyan-950/5 rounded-lg">
-                  <div className="flex flex-col items-center gap-4">
-                     <div className="p-4 rounded-full bg-cyan-950/20 border border-cyan-500/20">
-                        <FileWarning size={32} className="text-cyan-500/50" />
-                     </div>
-                     <div className="space-y-1">
-                        <h3 className="text-cyan-400 font-mono uppercase tracking-widest text-sm">No_Data_Found</h3>
-                        <p className="text-slate-600 text-xs font-mono">Log entry appears to be empty or corrupted.</p>
-                     </div>
-                  </div>
-                </div>
-              )}
-            </div>
+            )}
+            <Link
+              to="/"
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-sky-500 px-4 py-2 text-xs font-semibold text-white shadow-lg hover:brightness-110 transition-all"
+            >
+              <Sparkles size={14} />
+              New Caption
+            </Link>
           </div>
-        </>
-      )}
-    </Container>
+        </div>
+
+        {/* Main Result Grid */}
+        {chat?.image || chat?.caption ? (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+            className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
+          >
+            {/* Image Stage */}
+            <div className="lg:col-span-7">
+              <TiltCard maxTilt={4} spotlightColor="rgba(56, 189, 248, 0.14)">
+                <div className="glass-panel rounded-3xl p-3 sm:p-4 overflow-hidden">
+                  <div className="relative rounded-2xl overflow-hidden bg-[#05070e] group">
+                    {chat?.image && (
+                      <img
+                        src={chat.image}
+                        alt={chat?.name || "Analyzed image"}
+                        onClick={() => setLightboxOpen(true)}
+                        className="w-full max-h-[540px] object-contain mx-auto cursor-zoom-in transition-transform duration-500 group-hover:scale-[1.015]"
+                      />
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setLightboxOpen(true)}
+                      className="absolute bottom-3.5 right-3.5 inline-flex items-center gap-1.5 rounded-xl bg-black/65 backdrop-blur-md border border-white/15 px-3 py-1.5 text-xs font-medium text-white opacity-90 hover:opacity-100 transition-opacity cursor-pointer"
+                    >
+                      <Maximize2 size={13} />
+                      Inspect
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-2 pt-3.5 pb-1 text-xs text-slate-400">
+                    <span className="truncate max-w-[260px] font-mono text-slate-300">
+                      {chat?.name || "Uploaded image"}
+                    </span>
+                    {chat?.image && (
+                      <a
+                        href={chat.image}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-indigo-300 hover:text-indigo-200 transition-colors"
+                      >
+                        Open original
+                        <ExternalLink size={12} />
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </TiltCard>
+            </div>
+
+            {/* Caption Panel */}
+            <div className="lg:col-span-5 space-y-5">
+              <div className="glass-panel rounded-3xl p-6 sm:p-8 relative overflow-hidden">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -top-20 -right-20 h-48 w-48 rounded-full bg-indigo-500/20 blur-3xl"
+                />
+
+                <div className="inline-flex items-center gap-2 rounded-full bg-indigo-500/15 border border-indigo-400/25 px-3 py-1 text-xs font-semibold text-indigo-300 mb-5">
+                  <Sparkles size={13} />
+                  AI Generated Caption
+                </div>
+
+                <motion.p
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.15, duration: 0.5 }}
+                  className="text-xl sm:text-2xl font-medium text-white leading-relaxed tracking-tight mb-7"
+                >
+                  “{chat?.caption}”
+                </motion.p>
+
+                {/* Metrics Chips */}
+                <div className="flex flex-wrap items-center gap-2 mb-7">
+                  <span className="rounded-lg bg-white/[0.04] border border-white/10 px-3 py-1.5 text-xs font-mono text-slate-300">
+                    {wordCount} words
+                  </span>
+                  <span className="rounded-lg bg-white/[0.04] border border-white/10 px-3 py-1.5 text-xs font-mono text-slate-300">
+                    {charCount} chars
+                  </span>
+                  {chat?.createdAt && (
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/[0.04] border border-white/10 px-3 py-1.5 text-xs text-slate-400">
+                      <Clock size={12} />
+                      {formatDate(chat.createdAt)}
+                    </span>
+                  )}
+                </div>
+
+                {/* Primary Actions */}
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <Button
+                    variant="primary"
+                    onClick={handleCopyCaption}
+                    className="flex-1"
+                  >
+                    {copied ? (
+                      <>
+                        <Check size={16} />
+                        Copied!
+                      </>
+                    ) : (
+                      <>
+                        <Copy size={16} />
+                        Copy Caption
+                      </>
+                    )}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    onClick={() => navigate("/")}
+                    className="flex-1"
+                  >
+                    Analyze Another
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        ) : (
+          <div className="glass-panel rounded-3xl p-16 text-center max-w-xl mx-auto">
+            <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-white/[0.05] border border-white/10 text-slate-400">
+              <ImageOff size={24} />
+            </div>
+            <h2 className="text-xl font-bold text-white mb-2">
+              Caption not found
+            </h2>
+            <p className="text-sm text-slate-400 mb-6">
+              This caption entry could not be located or may have been deleted.
+            </p>
+            <Button variant="primary" onClick={() => navigate("/")}>
+              Return to Studio
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {/* Fullscreen Lightbox Modal */}
+      <AnimatePresence>
+        {lightboxOpen && chat?.image && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setLightboxOpen(false)}
+            className="fixed inset-0 z-50 bg-black/90 backdrop-blur-xl flex items-center justify-center p-4 sm:p-8 cursor-zoom-out"
+          >
+            <button
+              type="button"
+              onClick={() => setLightboxOpen(false)}
+              className="absolute top-6 right-6 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/15 transition-colors cursor-pointer"
+            >
+              <X size={20} />
+            </button>
+            <motion.img
+              initial={{ scale: 0.94, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.94, opacity: 0 }}
+              src={chat.image}
+              alt={chat?.name || "Full preview"}
+              onClick={(e) => e.stopPropagation()}
+              className="max-h-[90vh] max-w-[92vw] object-contain rounded-2xl shadow-2xl cursor-default"
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }

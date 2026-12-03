@@ -1,220 +1,266 @@
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
-import { useMemo, useState } from "react";
-import { Button } from "../Button.jsx";
+import { useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { logout } from "../../features/authentication/authSlice.js";
 import { axiosInstance } from "../../axios/axios.js";
 import { Error } from "../Error.jsx";
-import { Menu, X, LogOut, ChevronRight, LayoutGrid } from "lucide-react";
+import {
+  Menu,
+  X,
+  LogOut,
+  Sparkles,
+  History,
+  Aperture,
+  ArrowRight,
+} from "lucide-react";
 
 export function Header() {
   const isLogin = useSelector((state) => state.auth.loginStatus);
+  const userData = useSelector((state) => state.auth.userData);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [error, setError] = useState("");
   const dispatch = useDispatch();
-  const [errror, setError] = useState("");
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const handleLogout = async () => {
-    const response = await axiosInstance.get("/api/v1/users/logout");
-    if (response?.status != 200) {
-      setError(response.message);
-    } else {
-      dispatch(logout());
+    setError("");
+    try {
+      const response = await axiosInstance.get("/api/v1/users/logout");
+      if (response?.status === 200) {
+        dispatch(logout());
+        navigate("/");
+      } else {
+        setError(response?.message || "Could not sign out");
+      }
+    } catch (err) {
+      setError(err?.message || "Could not sign out");
+    } finally {
+      setIsMobileMenuOpen(false);
     }
-    setIsMobileMenuOpen(false);
   };
 
   const navElements = useMemo(
     () => [
-      {
-        name: "Home",
-        path: "/",
-        isVisible: isLogin,
-      },
-      {
-        name: "History",
-        path: "/history",
-        isVisible: isLogin,
-      },
-      {
-        name: "Login",
-        path: "/login",
-        isVisible: !isLogin,
-      },
-      {
-        name: "Register",
-        path: "/signup",
-        isVisible: !isLogin,
-      },
+      { name: "Studio", path: "/", icon: Aperture, isVisible: true },
+      { name: "History", path: "/history", icon: History, isVisible: isLogin },
     ],
     [isLogin]
   );
 
+  const initials = useMemo(() => {
+    const source = userData?.fullName || userData?.userName || "U";
+    return source
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((s) => s[0].toUpperCase())
+      .join("");
+  }, [userData]);
+
   return (
     <>
-      <header className="fixed top-0 left-0 right-0 z-40 h-24 pointer-events-none font-sans">
-        {errror && <Error error={errror} />}
+      {error && <Error error={error} />}
 
-        {/* Decorative Top Circuit Line */}
-        <div className="absolute top-0 left-4 right-4 h-px bg-linear-to-r from-transparent via-cyan-500/30 to-transparent">
-          <div className="absolute left-1/4 top-0 w-16 h-0.5 bg-cyan-400/50"></div>
-          <div className="absolute right-1/4 top-0 w-16 h-0.5 bg-cyan-400/50"></div>
-        </div>
+      <header
+        className={`fixed top-0 left-0 right-0 z-40 transition-all duration-300 ${
+          scrolled ? "py-3" : "py-5"
+        }`}
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div
+            className={`relative flex items-center justify-between rounded-2xl px-4 sm:px-5 h-16 transition-all duration-300 ${
+              scrolled
+                ? "bg-[#090c16]/85 backdrop-blur-2xl border border-white/10 shadow-[0_16px_40px_-16px_rgba(0,0,0,0.85)]"
+                : "bg-[#090c16]/45 backdrop-blur-xl border border-white/[0.07]"
+            }`}
+          >
+            {/* Brand */}
+            <Link
+              to="/"
+              onClick={() => setIsMobileMenuOpen(false)}
+              className="group flex items-center gap-3 focus:outline-none"
+            >
+              <div className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-sky-400 shadow-[0_0_24px_-4px_rgba(99,102,241,0.75)] transition-transform duration-300 group-hover:scale-105 group-hover:rotate-3">
+                <Sparkles className="h-4 w-4 text-white" />
+              </div>
+              <div className="flex flex-col">
+                <span className="text-base font-bold tracking-tight text-white leading-none">
+                  VisioScribe
+                </span>
+                <span className="text-[10px] font-medium text-slate-400 tracking-wider uppercase mt-0.5">
+                  AI Vision Studio
+                </span>
+              </div>
+            </Link>
 
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full">
-          <div className="relative flex items-center justify-between h-full pt-4">
-            {/* --- MODULE 1: LEFT (Logo Data Block) --- */}
-            <div className="pointer-events-auto">
-              <Link
-                to="/"
-                className="group relative flex items-center gap-4 p-1 pl-0"
-                onClick={() => setIsMobileMenuOpen(false)}
-              >
-                <div className="relative w-12 h-12 flex items-center justify-center">
-                  {/* Rotating Hexagon Background */}
-                  <div
-                    className="absolute inset-0 bg-slate-900 border border-cyan-500/30 clip-path-hexagon hover:border-cyan-400 transition-colors duration-300 transform rotate-90 group-hover:rotate-0"
-                    style={{
-                      clipPath:
-                        "polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)",
-                    }}
-                  ></div>
-
-                  {/* Icon */}
-                  <LayoutGrid className="relative z-10 text-cyan-400 w-6 h-6 group-hover:text-white transition-colors" />
-
-                  {/* Ping Effect */}
-                  <span className="absolute top-0 right-0 flex h-3 w-3">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-3 w-3 bg-cyan-500"></span>
-                  </span>
-                </div>
-
-                {/* Text Block */}
-                <div className="hidden sm:flex flex-col">
-                  <span className="text-lg font-bold text-white tracking-wider leading-none group-hover:text-cyan-400 transition-colors">
-                    VISIOSCRIBE
-                  </span>
-                  <span className="text-[10px] text-cyan-500/60 font-mono tracking-[0.2em] group-hover:text-cyan-400/80">
-                    V.2.0.4 SYSTEM
-                  </span>
-                </div>
-              </Link>
-            </div>
-
-            {/* --- MODULE 2: CENTER (Floating Nav Island) --- */}
-            {/* Alignment Shift: Moved Nav to Center-Floating Pill */}
-            <div className="hidden md:block pointer-events-auto absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pt-4">
-              <nav className="flex items-center gap-1 p-1.5 rounded-full bg-slate-950/80 backdrop-blur-xl border border-white/10 shadow-[0_4px_20px_-5px_rgba(0,0,0,0.5)] relative overflow-hidden">
-                {/* Glass Shimmer on Nav Container */}
-                <div className="absolute inset-0 bg-linear-to-r from-transparent via-white/5 to-transparent skew-x-12 -translate-x-full animate-shimmer pointer-events-none"></div>
-
-                {navElements.map(
-                  (element) =>
-                    element.isVisible && (
-                      <NavLink
-                        key={element.name}
-                        to={element.path}
-                        className={({ isActive }) =>
-                          `relative px-5 py-2 text-sm font-medium rounded-full transition-all duration-300
-                          ${
-                            isActive
-                              ? "text-slate-950 bg-cyan-400 shadow-[0_0_15px_rgba(34,211,238,0.5)] font-bold"
-                              : "text-slate-400 hover:text-white hover:bg-white/5"
-                          }`
-                        }
-                      >
-                        {element.name}
-                      </NavLink>
-                    )
-                )}
-              </nav>
-            </div>
-
-            {/* --- MODULE 3: RIGHT (User / Mobile Toggle) --- */}
-            <div className="pointer-events-auto flex items-center gap-3">
-              {isLogin && (
-                <div className="hidden md:flex items-center">
-                  <Button
-                    onClick={handleLogout}
-                    className="group relative px-4 py-2 bg-slate-900/50 hover:bg-red-950/30 border border-slate-700 hover:border-red-500/50 rounded-lg transition-all duration-300 flex items-center gap-2 overflow-hidden"
-                  >
-                    <span className="text-xs font-mono text-slate-400 group-hover:text-red-400 transition-colors">
-                      TERMINATE_SESSION
-                    </span>
-                    <LogOut
-                      size={14}
-                      className="text-slate-500 group-hover:text-red-500 transition-colors"
-                    />
-                  </Button>
-                </div>
+            {/* Center Navigation */}
+            <nav className="hidden md:flex items-center gap-1 rounded-full bg-white/[0.03] p-1 border border-white/[0.06]">
+              {navElements.map(
+                (item) =>
+                  item.isVisible && (
+                    <NavLink
+                      key={item.name}
+                      to={item.path}
+                      end={item.path === "/"}
+                      className={({ isActive }) =>
+                        `relative px-4 py-1.5 text-sm font-medium rounded-full transition-colors duration-200 flex items-center gap-2 ${
+                          isActive
+                            ? "text-white"
+                            : "text-slate-400 hover:text-slate-100"
+                        }`
+                      }
+                    >
+                      {({ isActive }) => (
+                        <>
+                          {isActive && (
+                            <motion.span
+                              layoutId="headerActivePill"
+                              transition={{
+                                type: "spring",
+                                stiffness: 360,
+                                damping: 30,
+                              }}
+                              className="absolute inset-0 rounded-full bg-white/[0.12] border border-white/15 shadow-inner"
+                            />
+                          )}
+                          <item.icon size={15} className="relative z-10" />
+                          <span className="relative z-10">{item.name}</span>
+                        </>
+                      )}
+                    </NavLink>
+                  )
               )}
+            </nav>
 
-              {/* Mobile Menu Button - Styled as a Tech Trigger */}
-              <button
-                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                className="md:hidden pointer-events-auto relative p-2 group"
-                aria-label="Toggle menu"
-              >
-                <div className="absolute inset-0 bg-slate-900 border border-cyan-900 group-hover:border-cyan-500 transition-colors duration-300 transform skew-x-[-10deg]"></div>
-                <div className="relative z-10 text-cyan-400 group-hover:text-white transition-colors">
-                  {isMobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
-                </div>
-              </button>
+            {/* Right Controls */}
+            <div className="hidden md:flex items-center gap-2.5">
+              {isLogin ? (
+                <>
+                  <div className="flex items-center gap-2.5 rounded-full bg-white/[0.04] border border-white/10 pl-1.5 pr-3.5 py-1">
+                    <div className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-sky-400 text-[11px] font-bold text-white">
+                      {initials}
+                    </div>
+                    <span className="text-xs font-medium text-slate-200 max-w-[120px] truncate">
+                      {userData?.fullName || userData?.userName || "Account"}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium text-slate-300 hover:text-rose-300 bg-white/[0.03] hover:bg-rose-500/10 border border-white/10 hover:border-rose-500/30 transition-all cursor-pointer"
+                  >
+                    <LogOut size={14} />
+                    Sign out
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Link
+                    to="/login"
+                    className="px-4 py-2 text-sm font-medium text-slate-300 hover:text-white transition-colors"
+                  >
+                    Sign in
+                  </Link>
+                  <Link
+                    to="/signup"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-500 via-violet-500 to-sky-500 px-4 py-2 text-sm font-semibold text-white shadow-[0_8px_24px_-6px_rgba(99,102,241,0.75)] hover:brightness-110 transition-all"
+                  >
+                    Get started
+                    <ArrowRight size={14} />
+                  </Link>
+                </>
+              )}
             </div>
+
+            {/* Mobile Toggle */}
+            <button
+              type="button"
+              onClick={() => setIsMobileMenuOpen((v) => !v)}
+              aria-label="Toggle navigation"
+              className="md:hidden inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white/[0.05] border border-white/10 text-slate-200 hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              {isMobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
+            </button>
           </div>
         </div>
       </header>
 
-      {/* --- MOBILE OVERLAY (Full Screen Tech Grid) --- */}
-      {/* Kept logic, updated style to match new aesthetic */}
-      <div
-        className={`fixed inset-0 z-30 bg-slate-950/95 backdrop-blur-xl transition-all duration-500 ease-in-out ${
-          isMobileMenuOpen
-            ? "opacity-100 visible"
-            : "opacity-0 invisible pointer-events-none"
-        }`}
-      >
-        {/* Background Grid */}
-        <div className="absolute inset-0 bg-[linear-gradient(rgba(6,182,212,0.05)_1px,transparent_1px),linear-gradient(90deg,rgba(6,182,212,0.05)_1px,transparent_1px)] bg-size-[40px_40px] pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col items-center h-full space-y-4 px-8 pt-32 pb-8 overflow-y-auto">
-          <div className="w-full max-w-xs space-y-4">
-            {navElements.map(
-              (element) =>
-                element.isVisible && (
-                  <NavLink
-                    key={element.name}
-                    to={element.path}
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className={({ isActive }) =>
-                      `group flex items-center justify-between w-full p-3 border-l-2 transition-all duration-300
-                        ${
+      {/* Mobile Drawer */}
+      <AnimatePresence>
+        {isMobileMenuOpen && (
+          <motion.div
+            initial={{ opacity: 0, y: -12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.22 }}
+            className="fixed inset-x-4 top-24 z-40 md:hidden glass-panel rounded-2xl p-4 shadow-2xl"
+          >
+            <div className="flex flex-col gap-1.5">
+              {navElements.map(
+                (item) =>
+                  item.isVisible && (
+                    <NavLink
+                      key={item.name}
+                      to={item.path}
+                      end={item.path === "/"}
+                      onClick={() => setIsMobileMenuOpen(false)}
+                      className={({ isActive }) =>
+                        `flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-colors ${
                           isActive
-                            ? "border-cyan-400 bg-linear-to-r from-cyan-950/50 to-transparent text-cyan-300"
-                            : "border-slate-800 text-slate-500 hover:text-slate-200 hover:border-cyan-500/50"
+                            ? "bg-indigo-500/20 text-white border border-indigo-400/30"
+                            : "text-slate-300 hover:bg-white/[0.05]"
                         }`
-                    }
-                  >
-                    <span className="text-xl font-light tracking-widest uppercase">
-                      {element.name}
-                    </span>
-                    <ChevronRight className="opacity-0 group-hover:opacity-100 -translate-x-2 group-hover:translate-x-0 transition-all text-cyan-500" />
-                  </NavLink>
-                )
-            )}
-          </div>
+                      }
+                    >
+                      <item.icon size={16} />
+                      {item.name}
+                    </NavLink>
+                  )
+              )}
 
-          {isLogin && (
-            <Button
-              onClick={handleLogout}
-              className="mt-8 flex items-center gap-3 text-red-400 hover:text-red-300 transition-colors px-6 py-3 border border-red-900/30 rounded hover:bg-red-950/20"
-            >
-              <LogOut size={20} />
-              <span className="tracking-widest text-sm">DISCONNECT</span>
-            </Button>
-          )}
-        </div>
-      </div>
+              <div className="my-2 h-px bg-white/10" />
+
+              {isLogin ? (
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-rose-300 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                >
+                  <LogOut size={16} />
+                  Sign out ({userData?.userName || "Account"})
+                </button>
+              ) : (
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <Link
+                    to="/login"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="flex items-center justify-center rounded-xl py-2.5 text-sm font-medium text-slate-200 bg-white/[0.05] border border-white/10"
+                  >
+                    Sign in
+                  </Link>
+                  <Link
+                    to="/signup"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="flex items-center justify-center rounded-xl py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-indigo-500 to-sky-500"
+                  >
+                    Get started
+                  </Link>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 }

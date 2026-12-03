@@ -1,77 +1,174 @@
 import { useCallback, useRef, useState } from "react";
-import { Button } from "../Button.jsx";
-import { Container } from "../container/Container.jsx";
 import { useDropzone } from "react-dropzone";
 import Webcam from "react-webcam";
-import { axiosInstance } from "../../axios/axios.js";
 import { useNavigate } from "react-router";
-import { Loading } from "../Loading.jsx";
 import { useSelector } from "react-redux";
-import { Error } from "../Error.jsx";
+import { motion } from "framer-motion";
 import {
-  Zap,
-  X,
+  Sparkles,
+  UploadCloud,
   Camera,
-  Upload,
-  Clock,
-  Lock,
-  Scan,
-  Aperture,
-  Cpu,
+  X,
+  ArrowDown,
+  Wand2,
+  Layers,
   Activity,
-  Maximize,
+  Cpu,
+  ShieldCheck,
+  FlipHorizontal2,
+  Image as ImageIcon,
+  CheckCircle2,
 } from "lucide-react";
+import { Button } from "../Button.jsx";
+import { Loading } from "../Loading.jsx";
+import { Error } from "../Error.jsx";
+import { Scene3D } from "../Scene3D.jsx";
+import { TiltCard } from "../TiltCard.jsx";
+import { axiosInstance } from "../../axios/axios.js";
+
+const SAMPLE_IMAGES = [
+  {
+    label: "Golden Retriever",
+    url: "https://images.unsplash.com/photo-1546527868-ccb7ee7dfa6a?w=900&q=80",
+  },
+  {
+    label: "Alpine Lake",
+    url: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=900&q=80",
+  },
+  {
+    label: "Tropical Coast",
+    url: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=900&q=80",
+  },
+];
+
+const PIPELINE_FEATURES = [
+  {
+    step: "01",
+    title: "BLIP Vision-Language Core",
+    description:
+      "Salesforce BLIP-Large encodes dense spatial semantics, objects, lighting, and scene relationships directly from raw pixels.",
+    icon: Cpu,
+    accent: "from-indigo-500/20 to-indigo-500/5 text-indigo-300 border-indigo-400/25",
+    spotlight: "rgba(99, 102, 241, 0.22)",
+  },
+  {
+    step: "02",
+    title: "Contextual LLM Refinement",
+    description:
+      "OpenRouter language models polish raw vision outputs into vivid, natural, publication-ready descriptions in seconds.",
+    icon: Wand2,
+    accent: "from-sky-500/20 to-sky-500/5 text-sky-300 border-sky-400/25",
+    spotlight: "rgba(56, 189, 248, 0.22)",
+  },
+  {
+    step: "03",
+    title: "Live MLOps & Drift Guard",
+    description:
+      "Every prediction feeds structured image & text telemetry into Evidently AI, Prometheus, Grafana, and DVC for zero silent decay.",
+    icon: Activity,
+    accent: "from-violet-500/20 to-violet-500/5 text-violet-300 border-violet-400/25",
+    spotlight: "rgba(168, 85, 247, 0.22)",
+  },
+];
+
+const STACK_BADGES = [
+  "Salesforce BLIP-Large",
+  "PyTorch",
+  "OpenRouter LLM",
+  "React + Three.js",
+  "Node.js & Express",
+  "MongoDB Atlas",
+  "Redis",
+  "Cloudinary",
+  "DVC & DagsHub",
+  "MLflow Registry",
+  "Evidently AI",
+  "Prometheus & Grafana",
+];
+
+function formatBytes(bytes) {
+  if (!bytes) return "";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
 
 export function Home() {
   const [preview, setPreview] = useState(null);
-  const webCamRef = useRef(null);
-  const [isCapturing, SetIsCapturing] = useState(false);
+  const [imageMeta, setImageMeta] = useState(null);
+  const [isCapturing, setIsCapturing] = useState(false);
+  const [mirrored, setMirrored] = useState(true);
   const [image, setImage] = useState(null);
   const [isCaptured, setIsCaptured] = useState(false);
-  const navigate = useNavigate();
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [loadingSample, setLoadingSample] = useState(null);
+
+  const webCamRef = useRef(null);
+  const navigate = useNavigate();
   const loginStatus = useSelector((state) => state?.auth?.loginStatus);
 
-  const onDrop = useCallback((file) => {
-    const image = file[0];
-    setImage(image);
-    setPreview(URL.createObjectURL(image));
+  const scrollToSection = (id) => {
+    const target = document.getElementById(id);
+    if (!target) return;
+    if (window.__visioscribeLenis) {
+      window.__visioscribeLenis.scrollTo(target, { offset: -96 });
+    } else {
+      target.scrollIntoView({ behavior: "smooth" });
+    }
+  };
+
+  const inspectImageDimensions = (url, name, size) => {
+    const img = new window.Image();
+    img.onload = () => {
+      setImageMeta({
+        name: name || "Selected image",
+        width: img.naturalWidth,
+        height: img.naturalHeight,
+        size: size || 0,
+      });
+    };
+    img.src = url;
+  };
+
+  const onDrop = useCallback((acceptedFiles) => {
+    const file = acceptedFiles?.[0];
+    if (!file) return;
+    const objectUrl = URL.createObjectURL(file);
+    setImage(file);
+    setPreview(objectUrl);
     setIsCaptured(false);
+    setIsCapturing(false);
+    setError("");
+    inspectImageDimensions(objectUrl, file.name, file.size);
   }, []);
 
-  const submitImage = async () => {
-    setIsLoading(true);
-    let imageBlob = image;
-    if (isCaptured) {
-      imageBlob = dataURLtoBlob(image);
-      setIsCaptured(false);
-    }
-    const formData = new FormData();
-    formData.append("image", imageBlob, "photo.jpeg");
-
+  const loadSampleImage = async (sample) => {
+    setLoadingSample(sample.label);
+    setError("");
     try {
-      const response = await axiosInstance.post(
-        loginStatus ? "/api/v1/chat/add-chat" : "/api/v1/chat/add-chat-guest",
-        formData
-      );
-      if (response.status == 200) {
-        setError(response.message);
-        navigate(`/chat/${response?.data?._id}`);
-      } else {
-        setError(response.message);
-      }
-    } catch (error) {
-      console.log(error);
-      setError(error.message);
+      const resp = await fetch(sample.url);
+      if (!resp.ok) throw new Error("Failed to fetch sample image");
+      const blob = await resp.blob();
+      const file = new File([blob], `${sample.label.toLowerCase().replace(/\s+/g, "-")}.jpg`, {
+        type: blob.type || "image/jpeg",
+      });
+      const objectUrl = URL.createObjectURL(file);
+      setImage(file);
+      setPreview(objectUrl);
+      setIsCaptured(false);
+      setIsCapturing(false);
+      inspectImageDimensions(objectUrl, file.name, file.size);
+    } catch {
+      setError("Could not load sample image. Please upload an image directly.");
     } finally {
-      setIsLoading(false);
+      setLoadingSample(null);
     }
   };
 
   const dataURLtoBlob = useCallback((dataURL) => {
     const [header, data] = dataURL.split(",");
-    const mime = header.match(/:(.*?);/)[1];
+    const mime = header.match(/:(.*?);/)?.[1] || "image/jpeg";
     const binary = atob(data);
     const array = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) {
@@ -80,431 +177,528 @@ export function Home() {
     return new Blob([array], { type: mime });
   }, []);
 
-  const Capture = useCallback(() => {
-    const imageCaptured = webCamRef?.current?.getScreenshot();
+  const handleCapture = useCallback(() => {
+    const screenshot = webCamRef?.current?.getScreenshot();
+    if (!screenshot) {
+      setError("Camera feed is still initializing. Please try again.");
+      return;
+    }
     setIsCaptured(true);
-    setPreview(imageCaptured);
-    setImage(imageCaptured);
+    setPreview(screenshot);
+    setImage(screenshot);
+    setIsCapturing(false);
+    inspectImageDimensions(screenshot, "camera-capture.jpg", 0);
   }, []);
 
-  const { getRootProps, getInputProps, isDropActive } = useDropzone({
+  const resetPreview = () => {
+    setPreview(null);
+    setImage(null);
+    setImageMeta(null);
+    setIsCaptured(false);
+    setError("");
+  };
+
+  const submitImage = async () => {
+    if (!image) return;
+    setIsLoading(true);
+    setError("");
+
+    let imageBlob = image;
+    if (isCaptured) {
+      imageBlob = dataURLtoBlob(image);
+      setIsCaptured(false);
+    }
+
+    const formData = new FormData();
+    formData.append(
+      "image",
+      imageBlob,
+      imageMeta?.name || "visioscribe-upload.jpeg"
+    );
+
+    try {
+      const response = await axiosInstance.post(
+        loginStatus ? "/api/v1/chat/add-chat" : "/api/v1/chat/add-chat-guest",
+        formData
+      );
+      if (response.status === 200 && response?.data?._id) {
+        navigate(`/chat/${response.data._id}`);
+      } else {
+        setError(response?.message || "Unable to generate caption");
+      }
+    } catch (err) {
+      setError(err?.message || "Failed to generate caption");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
     accept: { "image/*": [] },
     multiple: false,
+    maxSize: 10 * 1024 * 1024,
   });
+
   return (
-    <Container className="min-h-screen pt-28 pb-16 px-4 sm:px-6 lg:px-8 relative overflow-hidden bg-[#050b14] font-sans">
-      {/* --- Global Robotic Overlay Elements --- */}
-      <div className="absolute top-0 left-0 w-full h-full pointer-events-none z-0">
-        {/* Tech Grid Background */}
-        <div className="absolute inset-0 bg-[linear-gradient(rgba(6,182,212,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(6,182,212,0.03)_1px,transparent_1px)] bg-size-[50px_50px]" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0%,#050b14_90%)]" />
-
-        {/* Circuit Lines */}
-        <svg
-          className="absolute top-0 left-0 w-full h-full opacity-20"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            d="M0 100 H 100 L 150 150 H 300"
-            stroke="#06b6d4"
-            strokeWidth="1"
-            fill="none"
-          />
-          <path
-            d="M100% 100 H calc(100% - 100px) L calc(100% - 150px) 150 H calc(100% - 300px)"
-            stroke="#06b6d4"
-            strokeWidth="1"
-            fill="none"
-          />
-        </svg>
-
-        {/* Corner Brackets */}
-        <div className="absolute top-6 left-6 w-8 h-8 border-t-2 border-l-2 border-cyan-500/50 rounded-tl-none"></div>
-        <div className="absolute top-6 right-6 w-8 h-8 border-t-2 border-r-2 border-cyan-500/50 rounded-tr-none"></div>
-        <div className="absolute bottom-6 left-6 w-8 h-8 border-b-2 border-l-2 border-cyan-500/50 rounded-bl-none"></div>
-        <div className="absolute bottom-6 right-6 w-8 h-8 border-b-2 border-r-2 border-cyan-500/50 rounded-br-none"></div>
-
-        {/* System Text */}
-        <div className="absolute top-8 left-16 text-[10px] font-mono text-cyan-500/40 tracking-[0.2em]">
-          SYS.ROOT.User_Interface_V.4.2
-        </div>
-        <div className="absolute top-8 right-16 text-[10px] font-mono text-cyan-500/40 tracking-[0.2em]">
-          STATUS: ONLINE
-        </div>
-      </div>
-
+    <div className="relative min-h-screen bg-[#06070c] overflow-hidden">
       {error && <Error error={error} />}
 
-      {isLoading ? (
-        <Loading />
-      ) : (
-        <>
-          {/* --- Hero Section --- */}
-          <div className="text-center mb-16 relative z-10">
-            <div className="relative inline-block mb-6 group">
-              <div className="absolute -inset-4 bg-cyan-500/5 blur-xl skew-x-12 opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
+      {/* Ambient background glow + subtle dot matrix */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 noise-overlay opacity-60"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-[-180px] left-1/2 -translate-x-1/2 w-[920px] h-[540px] rounded-full bg-indigo-600/18 blur-[130px] z-0"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-[260px] right-[-140px] w-[500px] h-[500px] rounded-full bg-sky-500/12 blur-[120px] z-0"
+      />
 
-              <div className="flex items-center justify-center gap-2 mb-2">
-                <Cpu size={16} className="text-cyan-500 animate-pulse" />
-                <span className="text-xs font-mono text-cyan-400 tracking-widest uppercase">
-                  Neural Net Interface
-                </span>
-                <Cpu size={16} className="text-cyan-500 animate-pulse" />
-              </div>
+      {/* ==================== HERO SECTION WITH 3D WEBGL SCENE ==================== */}
+      <section className="relative pt-32 pb-16 sm:pt-40 sm:pb-24 px-4 sm:px-6 lg:px-8 overflow-hidden">
+        {/* Live 3D Three.js Neural Vision Canvas */}
+        <Scene3D
+          variant="hero"
+          className="absolute inset-0 w-full h-full z-0 opacity-90"
+        />
 
-              <h1
-                className="relative text-5xl sm:text-6xl lg:text-7xl font-bold text-white tracking-tighter uppercase glitch-text"
-                data-text="AI Image Analysis"
-              >
-                <span className="bg-clip-text text-transparent bg-linear-to-b from-white to-slate-500">
-                  AI Image
-                </span>
-                <br />
-                <span className="text-cyan-400 drop-shadow-[0_0_10px_rgba(34,211,238,0.5)]">
-                  Analysis
-                </span>
-              </h1>
+        <div className="relative z-10 max-w-5xl mx-auto text-center">
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+            className="inline-flex items-center gap-2.5 rounded-full bg-white/[0.05] border border-white/10 backdrop-blur-xl px-4 py-1.5 mb-8 shadow-lg"
+          >
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
+            </span>
+            <span className="text-xs font-medium text-slate-300 tracking-wide">
+              BLIP-Large Vision Transformer · OpenRouter LLM · Live Telemetry
+            </span>
+          </motion.div>
 
-              {/* Decorative Lines under title */}
-              <div className="mt-4 flex items-center justify-center gap-1 opacity-50">
-                <div className="h-px w-12 bg-cyan-500"></div>
-                <div className="h-px w-2 bg-cyan-500"></div>
-                <div className="h-px w-2 bg-cyan-500"></div>
-                <div className="h-px w-12 bg-cyan-500"></div>
-              </div>
-            </div>
+          <motion.h1
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.75, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+            className="text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight text-white leading-[1.06] mb-6"
+          >
+            Turn any image into{" "}
+            <span className="font-editorial italic font-normal text-gradient-brand text-[1.12em] pr-1">
+              expressive language
+            </span>
+          </motion.h1>
 
-            <p className="text-slate-400 text-lg sm:text-xl max-w-2xl mx-auto font-light tracking-wide">
-              <span className="inline-block px-2 py-1 bg-cyan-950/30 border border-cyan-900/50 rounded text-xs font-mono text-cyan-300 mr-3 align-middle">
-                MODE: SCAN
-              </span>
-              Process visual data streams with high-precision AI algorithms.
-            </p>
-          </div>
+          <motion.p
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.75, delay: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            className="text-base sm:text-lg lg:text-xl text-slate-400 max-w-2xl mx-auto leading-relaxed mb-10"
+          >
+            Drop a photograph or capture live from your camera. VisioScribe pairs
+            deep multimodal vision encoding with natural language refinement to
+            craft accurate, human-grade captions in moments.
+          </motion.p>
 
-          {/* --- Main Interactive Area --- */}
-          <div className="max-w-5xl mx-auto mb-20 relative z-10">
-            {preview ? (
-              // --- VIEW: Image Preview (Analysis Mode) ---
-              <div className="relative group perspective-1000">
-                <div className="absolute inset-0 bg-cyan-500/5 blur-3xl -z-10 rounded-none transform scale-95 opacity-50"></div>
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.75, delay: 0.24, ease: [0.16, 1, 0.3, 1] }}
+            className="flex flex-wrap items-center justify-center gap-3.5"
+          >
+            <Button
+              variant="primary"
+              onClick={() => scrollToSection("studio")}
+              className="px-7 py-3.5 text-sm sm:text-base rounded-2xl"
+            >
+              <Sparkles size={17} />
+              Open Caption Studio
+            </Button>
 
-                <div className="relative bg-[#0a111e] border border-cyan-900/50 p-1">
-                  {/* Decorative Header Bar */}
-                  <div className="h-8 bg-cyan-950/30 border-b border-cyan-900/50 flex items-center justify-between px-4 mb-1">
-                    <div className="flex items-center gap-2">
-                      <Activity size={14} className="text-cyan-400" />
-                      <span className="text-[10px] font-mono text-cyan-400">
-                        ANALYSIS_BUFFER_01
-                      </span>
+            <Button
+              variant="secondary"
+              onClick={() => scrollToSection("pipeline")}
+              className="px-6 py-3.5 text-sm sm:text-base rounded-2xl"
+            >
+              How it works
+              <ArrowDown size={16} />
+            </Button>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* ==================== INTERACTIVE 3D CAPTION STUDIO ==================== */}
+      <section
+        id="studio"
+        className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pb-24"
+      >
+        {isLoading ? (
+          <Loading />
+        ) : (
+          <motion.div
+            initial={{ opacity: 0, y: 28 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: "-80px" }}
+            transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <TiltCard maxTilt={2.5} spotlightColor="rgba(99, 102, 241, 0.14)">
+              <div className="glass-panel rounded-3xl p-4 sm:p-8 relative overflow-hidden">
+                {/* Top Studio Toolbar */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 mb-6 border-b border-white/[0.08]">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500/15 border border-indigo-400/25 text-indigo-300">
+                      <ImageIcon size={18} />
                     </div>
-                    <div className="flex gap-1">
-                      <div className="w-1 h-1 bg-cyan-500"></div>
-                      <div className="w-1 h-1 bg-cyan-500/50"></div>
-                      <div className="w-1 h-1 bg-cyan-500/20"></div>
+                    <div>
+                      <h2 className="text-base font-semibold text-white">
+                        Interactive Caption Studio
+                      </h2>
+                      <p className="text-xs text-slate-400">
+                        {loginStatus
+                          ? "Signed in — captions automatically archive to your history"
+                          : "Guest mode active — sign in anytime to save caption history"}
+                      </p>
                     </div>
                   </div>
 
-                  <div className="relative p-6 sm:p-8 bg-[#0d1526]">
-                    {/* Image Container */}
-                    <div className="mb-8 relative border-2 border-cyan-900/50 group-hover:border-cyan-500/50 transition-colors duration-500">
-                      {/* Scanning Animation */}
-                      <div className="absolute top-0 left-0 w-full h-0.5 bg-cyan-400 shadow-[0_0_15px_rgba(34,211,238,0.8)] z-30 animate-[scan_2s_linear_infinite]"></div>
-                      <div className="absolute inset-0 bg-cyan-500/10 z-20 mix-blend-overlay pointer-events-none"></div>
+                  {/* Mode Switcher */}
+                  {!preview && (
+                    <div className="inline-flex rounded-xl bg-white/[0.04] p-1 border border-white/[0.08] self-start sm:self-auto">
+                      <button
+                        type="button"
+                        onClick={() => setIsCapturing(false)}
+                        className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
+                          !isCapturing
+                            ? "bg-white/[0.12] text-white shadow-sm"
+                            : "text-slate-400 hover:text-slate-200"
+                        }`}
+                      >
+                        <UploadCloud size={14} />
+                        Upload Image
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsCapturing(true)}
+                        className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
+                          isCapturing
+                            ? "bg-white/[0.12] text-white shadow-sm"
+                            : "text-slate-400 hover:text-slate-200"
+                        }`}
+                      >
+                        <Camera size={14} />
+                        Live Camera
+                      </button>
+                    </div>
+                  )}
+                </div>
 
-                      {/* Grid Overlay */}
-                      <div className="absolute inset-0 bg-[linear-gradient(rgba(6,182,212,0.1)_1px,transparent_1px),linear-gradient(90deg,rgba(6,182,212,0.1)_1px,transparent_1px)] bg-size-[20px_20px] z-20 pointer-events-none opacity-50"></div>
+                {/* VIEW 1: IMAGE PREVIEW */}
+                {preview ? (
+                  <div className="space-y-6">
+                    <div className="relative overflow-hidden rounded-2xl bg-[#05070e] border border-white/10 group">
+                      {/* Subtle scanning highlight */}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-sky-400/80 to-transparent shadow-[0_0_16px_rgba(56,189,248,0.8)] z-20 animate-scan-beam"
+                      />
 
                       <img
                         src={preview}
-                        alt="Target Data"
-                        className="w-full h-auto relative z-10 grayscale-20 contrast-125 block"
+                        alt="Uploaded preview"
+                        className="w-full max-h-[460px] object-contain mx-auto block"
                       />
 
-                      {/* Tech Markers */}
-                      <div className="absolute top-0 left-0 p-2 z-30">
-                        <span className="bg-black/70 text-cyan-400 text-[10px] font-mono px-1 border border-cyan-500/30">
-                          IMG_SRC_OK
+                      <button
+                        type="button"
+                        onClick={resetPreview}
+                        aria-label="Remove image"
+                        className="absolute top-3.5 right-3.5 z-30 inline-flex h-9 w-9 items-center justify-center rounded-xl bg-black/60 backdrop-blur-md border border-white/15 text-slate-200 hover:text-white hover:bg-rose-500/80 hover:border-rose-400 transition-all cursor-pointer"
+                      >
+                        <X size={16} />
+                      </button>
+                    </div>
+
+                    {/* Metadata & Actions */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/10 border border-emerald-400/25 px-3 py-1.5 text-xs font-medium text-emerald-300">
+                          <CheckCircle2 size={13} />
+                          Ready for analysis
                         </span>
+                        {imageMeta?.width > 0 && (
+                          <span className="rounded-lg bg-white/[0.04] border border-white/10 px-3 py-1.5 text-xs font-mono text-slate-300">
+                            {imageMeta.width} × {imageMeta.height}px
+                          </span>
+                        )}
+                        {imageMeta?.size > 0 && (
+                          <span className="rounded-lg bg-white/[0.04] border border-white/10 px-3 py-1.5 text-xs font-mono text-slate-400">
+                            {formatBytes(imageMeta.size)}
+                          </span>
+                        )}
                       </div>
-                      <Maximize
-                        size={24}
-                        className="absolute bottom-2 right-2 text-cyan-400/50 z-30"
-                        strokeWidth={1}
+
+                      <div className="flex items-center gap-3">
+                        <Button variant="secondary" onClick={resetPreview}>
+                          Change image
+                        </Button>
+                        <Button
+                          type="submit"
+                          variant="primary"
+                          onClick={submitImage}
+                          className="px-7"
+                        >
+                          <Sparkles size={16} />
+                          Generate Caption
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ) : isCapturing ? (
+                  /* VIEW 2: LIVE WEBCAM CAPTURE */
+                  <div className="space-y-6">
+                    <div className="relative mx-auto max-w-2xl overflow-hidden rounded-2xl border border-white/15 bg-black aspect-video shadow-2xl">
+                      <Webcam
+                        audio={false}
+                        ref={webCamRef}
+                        mirrored={mirrored}
+                        screenshotFormat="image/jpeg"
+                        videoConstraints={{ facingMode: "environment" }}
+                        className="w-full h-full object-cover"
                       />
+
+                      {/* Clean Camera Viewfinder Guides */}
+                      <div className="pointer-events-none absolute inset-4">
+                        <div className="absolute top-0 left-0 h-7 w-7 border-t-2 border-l-2 border-white/60 rounded-tl-lg" />
+                        <div className="absolute top-0 right-0 h-7 w-7 border-t-2 border-r-2 border-white/60 rounded-tr-lg" />
+                        <div className="absolute bottom-0 left-0 h-7 w-7 border-b-2 border-l-2 border-white/60 rounded-bl-lg" />
+                        <div className="absolute bottom-0 right-0 h-7 w-7 border-b-2 border-r-2 border-white/60 rounded-br-lg" />
+                      </div>
+
+                      <div className="absolute top-3.5 left-4 inline-flex items-center gap-2 rounded-full bg-black/60 backdrop-blur-md px-3 py-1 text-[11px] font-medium text-white border border-white/10">
+                        <span className="h-2 w-2 rounded-full bg-rose-500 animate-pulse" />
+                        Live Camera
+                      </div>
                     </div>
 
-                    <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
+                    <div className="flex flex-wrap items-center justify-center gap-3">
                       <Button
-                        onClick={() => {
-                          setPreview(null);
-                          setIsCaptured(false);
-                          setImage(null);
-                        }}
-                        className="group relative px-8 py-3 bg-transparent overflow-hidden"
+                        variant="secondary"
+                        onClick={() => setIsCapturing(false)}
                       >
-                        <div className="absolute inset-0 border border-slate-700 skew-x-[-15deg] group-hover:border-red-500 transition-colors"></div>
-                        <div className="absolute inset-0 bg-slate-800/50 skew-x-[-15deg] group-hover:bg-red-900/20 transition-colors -z-10"></div>
-                        <span className="relative z-10 flex items-center justify-center gap-3 font-mono text-sm text-slate-400 group-hover:text-red-400 uppercase tracking-wider">
-                          <X size={16} />
-                          Terminate
-                        </span>
+                        Cancel
                       </Button>
-
                       <Button
-                        type="submit"
-                        onClick={submitImage}
-                        className="group relative px-10 py-3 bg-transparent overflow-hidden"
+                        variant="secondary"
+                        onClick={() => setMirrored((m) => !m)}
                       >
-                        <div className="absolute inset-0 border border-cyan-500 skew-x-[-15deg] shadow-[0_0_10px_rgba(6,182,212,0.2)] group-hover:shadow-[0_0_20px_rgba(6,182,212,0.6)] transition-all"></div>
-                        <div className="absolute inset-0 bg-cyan-500/10 skew-x-[-15deg] group-hover:bg-cyan-500/20 transition-colors -z-10"></div>
-                        <span className="relative z-10 flex items-center justify-center gap-3 font-mono text-sm font-bold text-cyan-300 group-hover:text-cyan-100 uppercase tracking-wider">
-                          <Scan size={18} className="animate-pulse" />
-                          Initiate Scan
-                        </span>
+                        <FlipHorizontal2 size={16} />
+                        Mirror
+                      </Button>
+                      <Button variant="primary" onClick={handleCapture}>
+                        <Camera size={16} />
+                        Capture Frame
                       </Button>
                     </div>
                   </div>
-                </div>
-              </div>
-            ) : isCapturing ? (
-              // --- VIEW: Webcam Capture (Live Feed) ---
-              <div className="relative">
-                <div className="relative bg-[#050b14] border border-cyan-900 p-1 shadow-[0_0_30px_rgba(0,0,0,0.8)]">
-                  {/* Header */}
-                  <div className="h-6 bg-cyan-950 flex justify-between px-2 items-center mb-1">
-                    <span className="text-[10px] font-mono text-cyan-500">
-                      LIVE_FEED // CAM_01
-                    </span>
-                    <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse"></div>
-                  </div>
+                ) : (
+                  /* VIEW 3: DRAG & DROP UPLOAD + QUICK TRY SAMPLES */
+                  <div className="space-y-6">
+                    <div
+                      {...getRootProps()}
+                      className={`group relative rounded-2xl border-2 border-dashed p-10 sm:p-16 text-center transition-all duration-300 cursor-pointer overflow-hidden ${
+                        isDragActive
+                          ? "border-sky-400 bg-sky-500/10 scale-[1.005]"
+                          : "border-white/15 hover:border-indigo-400/60 bg-white/[0.02] hover:bg-indigo-500/[0.04]"
+                      }`}
+                    >
+                      <input {...getInputProps()} />
 
-                  <div className="relative p-4 bg-[#080f1e]">
-                    <div className="mb-6 flex justify-center">
-                      <div className="relative border border-slate-700 bg-black w-full max-w-md aspect-video overflow-hidden">
-                        {/* Scanlines */}
-                        <div className="absolute inset-0 bg-[linear-gradient(rgba(18,16,16,0)_50%,rgba(0,0,0,0.25)_50%),linear-gradient(90deg,rgba(255,0,0,0.06),rgba(0,255,0,0.02),rgba(0,0,255,0.06))] z-20 bg-size-[100%_2px,3px_100%] pointer-events-none"></div>
+                      <div className="relative z-10 flex flex-col items-center">
+                        <div
+                          className={`mb-6 flex h-16 w-16 items-center justify-center rounded-2xl border transition-all duration-300 ${
+                            isDragActive
+                              ? "bg-sky-500/20 border-sky-400 text-sky-300 scale-110"
+                              : "bg-indigo-500/12 border-indigo-400/25 text-indigo-300 group-hover:scale-105 group-hover:bg-indigo-500/20"
+                          }`}
+                        >
+                          <UploadCloud size={28} />
+                        </div>
 
-                        <Webcam
-                          audio={false}
-                          ref={webCamRef}
-                          screenshotFormat="image/jpeg"
-                          videoConstraints={{facingMode: "environment"}}
-                          className="w-full h-full object-cover relative z-10 opacity-80"
-                        />
+                        <h3 className="text-xl sm:text-2xl font-bold text-white mb-2">
+                          {isDragActive
+                            ? "Drop your image to analyze"
+                            : "Drag & drop an image here"}
+                        </h3>
+                        <p className="text-sm text-slate-400 max-w-md mx-auto mb-6">
+                          Or click anywhere in this box to browse from your device.
+                          Supports JPG, PNG, and WEBP up to 10 MB.
+                        </p>
 
-                        {/* HUD Overlay */}
-                        <div className="absolute inset-0 pointer-events-none z-30 p-4">
-                          <div className="absolute top-4 left-4 w-16 h-16 border-l-2 border-t-2 border-cyan-500/50"></div>
-                          <div className="absolute top-4 right-4 w-16 h-16 border-r-2 border-t-2 border-cyan-500/50"></div>
-                          <div className="absolute bottom-4 left-4 w-16 h-16 border-l-2 border-b-2 border-cyan-500/50"></div>
-                          <div className="absolute bottom-4 right-4 w-16 h-16 border-r-2 border-b-2 border-cyan-500/50"></div>
-
-                          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-cyan-500/30">
-                            <Aperture size={48} strokeWidth={0.5} />
-                          </div>
-
-                          <div className="absolute bottom-6 left-1/2 -translate-x-1/2 text-center">
-                            <span className="text-[10px] font-mono text-cyan-400 bg-black/50 px-2">
-                              TARGET ACQUISITION
-                            </span>
-                          </div>
+                        <div className="flex flex-wrap items-center justify-center gap-3">
+                          <span className="inline-flex items-center gap-2 rounded-xl bg-white/[0.08] border border-white/15 px-4 py-2 text-xs font-semibold text-white group-hover:bg-white/[0.14] transition-colors">
+                            Browse files
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setIsCapturing(true);
+                            }}
+                            className="inline-flex items-center gap-2 rounded-xl bg-indigo-500/15 border border-indigo-400/30 px-4 py-2 text-xs font-semibold text-indigo-200 hover:bg-indigo-500/25 transition-colors cursor-pointer"
+                          >
+                            <Camera size={14} />
+                            Use camera
+                          </button>
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                      <Button
-                        onClick={() => SetIsCapturing(false)}
-                        className="group relative px-6 py-3 bg-transparent overflow-hidden"
-                      >
-                        <div className="absolute inset-0 border border-slate-600 skew-x-[-15deg] group-hover:border-slate-400 transition-colors"></div>
-                        <span className="relative z-10 flex items-center justify-center gap-2 font-mono text-xs text-slate-400 group-hover:text-white uppercase">
-                          <X size={14} />
-                          Disengage
-                        </span>
-                      </Button>
-                      <Button
-                        onClick={Capture}
-                        className="group relative px-8 py-3 bg-transparent overflow-hidden"
-                      >
-                        <div className="absolute inset-0 border border-red-500 skew-x-[-15deg] group-hover:bg-red-900/20 transition-all"></div>
-                        <span className="relative z-10 flex items-center justify-center gap-2 font-mono text-xs font-bold text-red-400 group-hover:text-red-200 uppercase tracking-widest">
-                          <Camera size={16} />
-                          Capture Frame
-                        </span>
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              // --- VIEW: Data Port (Dropzone) ---
-              <div className="relative group" {...getRootProps()}>
-                {/* Hover Glow */}
-                <div className="absolute inset-0 bg-cyan-500/5 blur-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
-
-                <div
-                  className={`relative bg-[#080f1e] border-2 border-dashed rounded-none p-10 sm:p-14 transition-all duration-300 ease-out cursor-pointer overflow-hidden
-                  ${
-                    isDropActive
-                      ? "border-cyan-400 bg-cyan-950/20"
-                      : "border-slate-800 hover:border-cyan-500/50 hover:bg-[#0c1426]"
-                  }`}
-                >
-                  {/* Mechanical Corners */}
-                  <div className="absolute top-0 left-0 w-8 h-8 bg-[#050b14] border-b border-r border-slate-700"></div>
-                  <div className="absolute top-0 right-0 w-8 h-8 bg-[#050b14] border-b border-l border-slate-700"></div>
-                  <div className="absolute bottom-0 left-0 w-8 h-8 bg-[#050b14] border-t border-r border-slate-700"></div>
-                  <div className="absolute bottom-0 right-0 w-8 h-8 bg-[#050b14] border-t border-l border-slate-700"></div>
-
-                  <input {...getInputProps()} className="hidden" />
-
-                  <div className="relative z-10 flex flex-col items-center">
-                    {/* Central Icon Hexagon */}
-                    <div className="mb-8 relative">
-                      <div
-                        className={`absolute inset-0 bg-cyan-500 blur-xl opacity-20 transition-opacity ${
-                          isDropActive ? "opacity-50" : ""
-                        }`}
-                      ></div>
-                      <div
-                        className={`relative w-24 h-24 flex items-center justify-center border border-cyan-800 bg-[#050b14] clip-path-hexagon transition-all duration-500 ${
-                          isDropActive ? "scale-110 border-cyan-400" : ""
-                        }`}
-                        style={{
-                          clipPath:
-                            "polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)",
-                        }}
-                      >
-                        <Upload
-                          className={`w-10 h-10 transition-colors duration-300 ${
-                            isDropActive
-                              ? "text-cyan-300 animate-bounce"
-                              : "text-slate-600 group-hover:text-cyan-400"
-                          }`}
-                          strokeWidth={1}
-                        />
+                    {/* Quick-Try Interactive Sample Strip */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                      <span className="text-xs font-medium text-slate-400">
+                        No image handy? Try a sample photo:
+                      </span>
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        {SAMPLE_IMAGES.map((sample) => (
+                          <button
+                            key={sample.label}
+                            type="button"
+                            disabled={Boolean(loadingSample)}
+                            onClick={() => loadSampleImage(sample)}
+                            className="group inline-flex items-center gap-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 hover:border-indigo-400/40 pl-1.5 pr-3 py-1.5 text-xs font-medium text-slate-200 transition-all cursor-pointer disabled:opacity-50"
+                          >
+                            <img
+                              src={sample.url}
+                              alt={sample.label}
+                              className="h-6 w-6 rounded-lg object-cover"
+                            />
+                            <span>
+                              {loadingSample === sample.label
+                                ? "Loading…"
+                                : sample.label}
+                            </span>
+                          </button>
+                        ))}
                       </div>
                     </div>
+                  </div>
+                )}
+              </div>
+            </TiltCard>
+          </motion.div>
+        )}
+      </section>
 
-                    <h3
-                      className={`text-2xl font-bold mb-3 font-mono tracking-tighter uppercase
-                      ${
-                        isDropActive
-                          ? "text-cyan-400"
-                          : "text-slate-300 group-hover:text-white"
-                      }`}
-                    >
-                      {isDropActive
-                        ? ">> UPLINK DETECTED <<"
-                        : "Initialize Data Transfer"}
-                    </h3>
+      {/* ==================== 3D INTERACTIVE PIPELINE SHOWCASE ==================== */}
+      <section
+        id="pipeline"
+        className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-20 border-t border-white/[0.06]"
+      >
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-80px" }}
+          transition={{ duration: 0.65 }}
+          className="text-center max-w-2xl mx-auto mb-14"
+        >
+          <span className="inline-flex items-center gap-2 rounded-full bg-indigo-500/10 border border-indigo-400/20 px-3.5 py-1 text-xs font-semibold text-indigo-300 mb-4">
+            <Layers size={13} />
+            End-to-End Architecture
+          </span>
+          <h2 className="text-3xl sm:text-4xl font-bold text-white tracking-tight mb-4">
+            Engineered for{" "}
+            <span className="font-editorial italic font-normal text-gradient-brand text-[1.1em]">
+              production ML precision
+            </span>
+          </h2>
+          <p className="text-slate-400 text-sm sm:text-base leading-relaxed">
+            Every uploaded frame flows through a fully observable, reproducible
+            multimodal stack backed by DVC, MLflow, Evidently, and Grafana.
+          </p>
+        </motion.div>
 
-                    <div className="flex items-center gap-4 text-xs font-mono text-slate-500 mb-8 border-t border-b border-slate-800 py-2 px-6">
-                      <span>FMT: JPG/PNG</span>
-                      <span>|</span>
-                      <span>CAP: 10MB</span>
-                      <span>|</span>
-                      <span>ENC: AES-256</span>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {PIPELINE_FEATURES.map((item, idx) => (
+            <motion.div
+              key={item.step}
+              initial={{ opacity: 0, y: 28 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: "-60px" }}
+              transition={{ duration: 0.6, delay: idx * 0.1 }}
+            >
+              <TiltCard maxTilt={7} spotlightColor={item.spotlight}>
+                <div className="glass-panel glass-panel-hover rounded-3xl p-7 h-full flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center justify-between mb-6">
+                      <div
+                        className={`flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br border ${item.accent}`}
+                      >
+                        <item.icon size={22} />
+                      </div>
+                      <span className="text-xs font-mono text-slate-500">
+                        STEP {item.step}
+                      </span>
                     </div>
 
-                    <Button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        SetIsCapturing(true);
-                      }}
-                      className="group relative px-8 py-3 bg-transparent overflow-hidden"
-                    >
-                      <div className="absolute inset-0 border border-cyan-900/50 bg-cyan-950/20 skew-x-[-15deg] group-hover:border-cyan-400 group-hover:bg-cyan-900/40 transition-all"></div>
-                      <span className="relative z-10 flex items-center justify-center gap-3 font-mono text-xs font-bold text-cyan-500 group-hover:text-cyan-200 uppercase tracking-widest">
-                        <Camera size={16} />
-                        Activate Visual Sensor
-                      </span>
-                    </Button>
+                    <h3 className="text-lg font-bold text-white mb-2.5">
+                      {item.title}
+                    </h3>
+                    <p className="text-sm text-slate-400 leading-relaxed">
+                      {item.description}
+                    </p>
+                  </div>
+
+                  <div className="mt-6 pt-4 border-t border-white/[0.06] flex items-center gap-2 text-xs text-slate-400">
+                    <ShieldCheck size={14} className="text-emerald-400" />
+                    <span>Monitored in real time</span>
                   </div>
                 </div>
-              </div>
-            )}
+              </TiltCard>
+            </motion.div>
+          ))}
+        </div>
+      </section>
+
+      {/* ==================== TECH STACK & FOOTER ==================== */}
+      <section className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-20">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.6 }}
+          className="glass-panel rounded-3xl p-8 text-center"
+        >
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400 mb-5">
+            Powered by the VisioScribe MLOps Stack
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            {STACK_BADGES.map((tech) => (
+              <span
+                key={tech}
+                className="rounded-full bg-white/[0.04] hover:bg-indigo-500/15 border border-white/[0.08] hover:border-indigo-400/35 px-3.5 py-1.5 text-xs font-medium text-slate-300 hover:text-white transition-all duration-200"
+              >
+                {tech}
+              </span>
+            ))}
           </div>
+        </motion.div>
+      </section>
 
-          {/* --- Features Section (Data Modules) --- */}
-          <div className="max-w-6xl mx-auto">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {/* Module 1 */}
-              <div className="group relative bg-[#080f1e] border border-slate-800 p-6 hover:border-cyan-500/50 transition-colors">
-                <div className="absolute top-0 right-0 p-2 opacity-50">
-                  <div className="flex gap-1">
-                    <div className="w-1 h-1 bg-slate-600 group-hover:bg-cyan-500"></div>
-                    <div className="w-1 h-1 bg-slate-600"></div>
-                    <div className="w-1 h-1 bg-slate-600"></div>
-                  </div>
-                </div>
-                <div className="mb-4 text-cyan-500 group-hover:text-cyan-300 transition-colors">
-                  <Zap size={28} strokeWidth={1} />
-                </div>
-                <div className="text-xs font-mono text-slate-500 mb-1">
-                  MODULE_01
-                </div>
-                <h3 className="text-lg font-bold text-slate-200 mb-2 font-mono uppercase">
-                  Hyper-Speed
-                </h3>
-                <p className="text-slate-400 text-sm leading-relaxed border-l-2 border-slate-800 pl-3 group-hover:border-cyan-500/50 transition-colors">
-                  Zero-latency processing via neural edge computing.
-                </p>
-              </div>
-
-              {/* Module 2 */}
-              <div className="group relative bg-[#080f1e] border border-slate-800 p-6 hover:border-purple-500/50 transition-colors">
-                <div className="absolute top-0 right-0 p-2 opacity-50">
-                  <div className="flex gap-1">
-                    <div className="w-1 h-1 bg-slate-600 group-hover:bg-purple-500"></div>
-                    <div className="w-1 h-1 bg-slate-600"></div>
-                    <div className="w-1 h-1 bg-slate-600"></div>
-                  </div>
-                </div>
-                <div className="mb-4 text-purple-500 group-hover:text-purple-300 transition-colors">
-                  <Clock size={28} strokeWidth={1} />
-                </div>
-                <div className="text-xs font-mono text-slate-500 mb-1">
-                  MODULE_02
-                </div>
-                <h3 className="text-lg font-bold text-slate-200 mb-2 font-mono uppercase">
-                  Temporal Log
-                </h3>
-                <p className="text-slate-400 text-sm leading-relaxed border-l-2 border-slate-800 pl-3 group-hover:border-purple-500/50 transition-colors">
-                  Automated archival and retrieval of analysis sessions.
-                </p>
-              </div>
-
-              {/* Module 3 */}
-              <div className="group relative bg-[#080f1e] border border-slate-800 p-6 hover:border-emerald-500/50 transition-colors">
-                <div className="absolute top-0 right-0 p-2 opacity-50">
-                  <div className="flex gap-1">
-                    <div className="w-1 h-1 bg-slate-600 group-hover:bg-emerald-500"></div>
-                    <div className="w-1 h-1 bg-slate-600"></div>
-                    <div className="w-1 h-1 bg-slate-600"></div>
-                  </div>
-                </div>
-                <div className="mb-4 text-emerald-500 group-hover:text-emerald-300 transition-colors">
-                  <Lock size={28} strokeWidth={1} />
-                </div>
-                <div className="text-xs font-mono text-slate-500 mb-1">
-                  MODULE_03
-                </div>
-                <h3 className="text-lg font-bold text-slate-200 mb-2 font-mono uppercase">
-                  Vault Encrypt
-                </h3>
-                <p className="text-slate-400 text-sm leading-relaxed border-l-2 border-slate-800 pl-3 group-hover:border-emerald-500/50 transition-colors">
-                  Enterprise-grade isolation for sensitive visual data.
-                </p>
-              </div>
-            </div>
+      <footer className="relative z-10 border-t border-white/[0.06] py-8 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+          <div className="flex items-center gap-2">
+            <Sparkles size={14} className="text-indigo-400" />
+            <span className="font-semibold text-slate-300">VisioScribe</span>
+            <span>· Multimodal Vision-Language Studio</span>
           </div>
-        </>
-      )}
-
-    </Container>
+          <p>Built with BLIP-Large, OpenRouter, DVC, MLflow, Evidently & Grafana</p>
+        </div>
+      </footer>
+    </div>
   );
 }
