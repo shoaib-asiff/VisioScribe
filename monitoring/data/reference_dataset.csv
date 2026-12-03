@@ -1,0 +1,16 @@
+timestamp,endpoint,url_domain,image_width,image_height,aspect_ratio,image_bytes,mean_r,mean_g,mean_b,brightness,contrast_std,caption,caption_char_len,caption_word_count,unique_word_ratio,is_fallback,inference_latency_sec,blip_used
+2026-12-03T20:06:41.526228+00:00,reference,unsplash,1030,953,1.0808,176686,131.82,113.44,119.76,119.66,57.42,A golden retriever puppy sitting outdoors in green grass,56,9,1.0,0,0.85,1
+2026-12-03T20:06:41.526407+00:00,reference,unsplash,1001,688,1.4549,123963,153.6,118.61,140.17,131.53,54.51,A curious brown tabby cat looking directly into the camera,58,10,1.0,0,0.85,1
+2026-12-03T20:06:41.526570+00:00,reference,unsplash,1015,1091,0.9303,199325,141.98,143.72,103.67,138.63,43.44,A scenic landscape view of mountains reflecting on a calm lake,62,11,0.9091,0,0.85,1
+2026-12-03T20:06:41.526723+00:00,reference,unsplash,978,750,1.304,132030,114.03,122.36,130.53,120.8,47.59,A lush green valley illuminated by morning golden sunlight,58,9,1.0,0,0.85,1
+2026-12-03T20:06:41.526873+00:00,reference,unsplash,1577,763,2.0668,216585,107.96,114.14,95.8,110.2,50.67,A peaceful tropical beach with turquoise ocean water and white sand,67,11,1.0,0,0.85,1
+2026-12-03T20:06:41.526228+00:00,reference,unsplash,998,929,1.0743,176686,131.82,113.44,119.76,114.66,57.42,A golden retriever puppy sitting outdoors in green grass,56,9,1.0,0,0.85,1
+2026-12-03T20:06:41.526407+00:00,reference,unsplash,985,676,1.4571,123963,153.6,118.61,140.17,129.03,54.51,A curious brown tabby cat looking directly into the camera,58,10,1.0,0,0.85,1
+2026-12-03T20:06:41.526570+00:00,reference,unsplash,1015,1091,0.9303,199325,141.98,143.72,103.67,138.63,43.44,A scenic landscape view of mountains reflecting on a calm lake,62,11,0.9091,0,0.85,1
+2026-12-03T20:06:41.526723+00:00,reference,unsplash,994,762,1.3045,132030,114.03,122.36,130.53,123.3,47.59,A lush green valley illuminated by morning golden sunlight,58,9,1.0,0,0.85,1
+2026-12-03T20:06:41.526873+00:00,reference,unsplash,1609,787,2.0445,216585,107.96,114.14,95.8,115.2,50.67,A peaceful tropical beach with turquoise ocean water and white sand,67,11,1.0,0,0.85,1
+2026-12-03T20:06:41.526228+00:00,reference,unsplash,998,929,1.0743,176686,131.82,113.44,119.76,114.66,57.42,A golden retriever puppy sitting outdoors in green grass,56,9,1.0,0,0.85,1
+2026-12-03T20:06:41.526407+00:00,reference,unsplash,985,676,1.4571,123963,153.6,118.61,140.17,129.03,54.51,A curious brown tabby cat looking directly into the camera,58,10,1.0,0,0.85,1
+2026-12-03T20:06:41.526570+00:00,reference,unsplash,1015,1091,0.9303,199325,141.98,143.72,103.67,138.63,43.44,A scenic landscape view of mountains reflecting on a calm lake,62,11,0.9091,0,0.85,1
+2026-12-03T20:06:41.526723+00:00,reference,unsplash,994,762,1.3045,132030,114.03,122.36,130.53,123.3,47.59,A lush green valley illuminated by morning golden sunlight,58,9,1.0,0,0.85,1
+2026-12-03T20:06:41.526873+00:00,reference,unsplash,1609,787,2.0445,216585,107.96,114.14,95.8,115.2,50.67,A peaceful tropical beach with turquoise ocean water and white sand,67,11,1.0,0,0.85,1
