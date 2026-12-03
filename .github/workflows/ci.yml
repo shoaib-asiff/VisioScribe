@@ -1,0 +1,153 @@
+name: CI — Build, Test & Evidently Drift Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  frontend-build:
+    name: Frontend Build (React + Three.js + Vite)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build production bundle
+        run: npm run build
+
+  backend-test:
+    name: Backend Checks (Express + Prometheus Metrics)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Backend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: Backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Syntax check & Prometheus metrics smoke test
+        run: |
+          node --check src/index.js
+          node --check src/app.js
+          node --check src/utils/metrics.js
+          node --check src/utils/redis.js
+          node --check src/controllers/chat.controller.js
+          node --check src/controllers/user.controller.js
+          node --input-type=module -e '
+            import { register, chatsCreatedTotal } from "./src/utils/metrics.js";
+            chatsCreatedTotal.inc({ user_type: "guest" });
+            const out = await register.metrics();
+            if (!out.includes("visioscribe_backend_chats_created_total")) {
+              throw new Error("Missing Prometheus backend metric");
+            }
+            console.log("Express prom-client smoke test passed.");
+          '
+
+  ml-and-drift-gate:
+    name: ML Pipeline, API Tests & Evidently Drift Report
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.10
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+
+      - name: Install lightweight CI dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install "numpy==1.26.4" "pandas>=2.0.0" "pillow>=10.0.0" \
+            "flask>=3.0.0" "flask-cors>=4.0.0" "requests>=2.31.0" \
+            "python-dotenv>=1.0.0" "pyyaml>=6.0.0" \
+            "prometheus-client>=0.20.0" "evidently>=0.7.0" "pytest>=8.0.0"
+
+      - name: Run data validation
+        run: python src/validate_data.py --input data/raw/dataset.csv --output data/processed/clean_dataset.csv
+
+      - name: Run automated CI test suite
+        env:
+          SKIP_BLIP_LOAD: "1"
+          PRELOAD_BLIP: "0"
+        run: pytest -v tests/test_ci_pipeline.py
+
+      - name: Generate Evidently drift & data quality report
+        run: |
+          python monitoring/evidently_monitor.py \
+            --mode dataset \
+            --offline \
+            --json monitoring/reports/evidently_metrics.json \
+            --html monitoring/reports/evidently_drift_report.html
+
+      - name: Publish Evidently summary to GitHub Step Summary
+        run: |
+          python - << 'EOF'
+          import json, os
+          with open("monitoring/reports/evidently_metrics.json") as f:
+              s = json.load(f)
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a") as out:
+                  out.write("## Evidently AI Dataset Drift Audit\n\n")
+                  out.write(f"- **Drift Detected**: `{s['dataset_drift_detected']}`\n")
+                  out.write(f"- **Drifted Columns**: `{s['drifted_columns_count']} / {s['monitored_columns_count']}` (`{s['drift_share']*100:.1f}%`)\n")
+                  out.write(f"- **Fallback Caption Ratio**: `{s['fallback_caption_ratio']*100:.1f}%`\n")
+                  out.write(f"- **Duplicate Caption Ratio**: `{s['duplicate_caption_ratio']*100:.1f}%`\n")
+          EOF
+
+      - name: Upload Evidently HTML & JSON report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidently-drift-report
+          path: |
+            monitoring/reports/evidently_drift_report.html
+            monitoring/reports/evidently_metrics.json
+          retention-days: 14
+
+  docker-config-validation:
+    name: Validate Docker Compose & Monitoring Configs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Compose specifications
+        env:
+          ECR_URI: "123456789012.dkr.ecr.eu-north-1.amazonaws.com"
+          IMAGE_TAG: "ci-check"
+        run: |
+          touch frontend/.env Backend/.env Model_Backend/.env
+          docker compose -f docker-compose.yml config --quiet
+          docker compose -f docker-compose.monitoring.yml config --quiet
+          docker compose -f docker-compose.prod.yml config --quiet
+          echo "All Docker Compose configurations are valid."
