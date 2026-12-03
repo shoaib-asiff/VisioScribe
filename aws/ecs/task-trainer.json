@@ -1,0 +1,36 @@
+{
+  "family": "visioscribe-trainer-task",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "2048",
+  "memory": "8192",
+  "executionRoleArn": "arn:aws:iam::${AWS_ACCOUNT_ID}:role/ecsTaskExecutionRole",
+  "containerDefinitions": [
+    {
+      "name": "trainer",
+      "image": "${AWS_ACCOUNT_ID}.dkr.ecr.eu-north-1.amazonaws.com/visioscribe/trainer:latest",
+      "essential": true,
+      "environment": [
+        { "name": "DAGSHUB_REPO_OWNER", "value": "shoaib-asiff" },
+        { "name": "DAGSHUB_REPO_NAME", "value": "VisioScribe" },
+        { "name": "MLFLOW_TRACKING_URI", "value": "https://dagshub.com/shoaib-asiff/VisioScribe.mlflow" },
+        { "name": "MODEL_NAME", "value": "VisioScribe-Caption-Model" },
+        { "name": "DATASET_CSV_PATH", "value": "dataset.csv" },
+        { "name": "MLFLOW_MODEL_STAGE", "value": "Staging" },
+        { "name": "BATCH_SIZE", "value": "2" },
+        { "name": "NUM_EPOCHS", "value": "1" }
+      ],
+      "secrets": [
+        { "name": "DAGSHUB_TOKEN", "valueFrom": "arn:aws:secretsmanager:eu-north-1:${AWS_ACCOUNT_ID}:secret:visioscribe/prod:DAGSHUB_TOKEN::" }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/visioscribe/trainer",
+          "awslogs-region": "eu-north-1",
+          "awslogs-stream-prefix": "ecs"
+        }
+      }
+    }
+  ]
+}

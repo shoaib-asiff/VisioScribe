@@ -1,0 +1,67 @@
+{
+  "family": "visioscribe-model-task",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "2048",
+  "memory": "8192",
+  "executionRoleArn": "arn:aws:iam::${AWS_ACCOUNT_ID}:role/ecsTaskExecutionRole",
+  "volumes": [
+    {
+      "name": "huggingface-cache",
+      "efsVolumeConfiguration": {
+        "fileSystemId": "${EFS_ID}",
+        "transitEncryption": "ENABLED"
+      }
+    }
+  ],
+  "containerDefinitions": [
+    {
+      "name": "model",
+      "image": "${AWS_ACCOUNT_ID}.dkr.ecr.eu-north-1.amazonaws.com/visioscribe/model:latest",
+      "essential": true,
+      "portMappings": [
+        {
+          "name": "model-http",
+          "containerPort": 5001,
+          "protocol": "tcp",
+          "appProtocol": "http"
+        }
+      ],
+      "mountPoints": [
+        {
+          "sourceVolume": "huggingface-cache",
+          "containerPath": "/root/.cache/huggingface",
+          "readOnly": false
+        }
+      ],
+      "environment": [
+        { "name": "PORT", "value": "5001" },
+        { "name": "PRELOAD_BLIP", "value": "1" },
+        { "name": "DAGSHUB_REPO_OWNER", "value": "shoaib-asiff" },
+        { "name": "DAGSHUB_REPO_NAME", "value": "VisioScribe" },
+        { "name": "MLFLOW_TRACKING_URI", "value": "https://dagshub.com/shoaib-asiff/VisioScribe.mlflow" },
+        { "name": "MODEL_NAME", "value": "VisioScribe-Caption-Model" },
+        { "name": "DATASET_CSV_PATH", "value": "dataset.csv" }
+      ],
+      "secrets": [
+        { "name": "DAGSHUB_TOKEN", "valueFrom": "arn:aws:secretsmanager:eu-north-1:${AWS_ACCOUNT_ID}:secret:visioscribe/prod:DAGSHUB_TOKEN::" },
+        { "name": "OPEN_ROUTER_API_KEY", "valueFrom": "arn:aws:secretsmanager:eu-north-1:${AWS_ACCOUNT_ID}:secret:visioscribe/prod:OPEN_ROUTER_API_KEY::" }
+      ],
+      "healthCheck": {
+        "command": ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:5001/health')\" || exit 1"],
+        "interval": 30,
+        "timeout": 10,
+        "retries": 3,
+        "startPeriod": 180
+      },
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/visioscribe/model",
+          "awslogs-region": "eu-north-1",
+          "awslogs-stream-prefix": "ecs"
+        }
+      }
+    }
+  ]
+}

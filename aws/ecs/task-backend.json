@@ -1,0 +1,55 @@
+{
+  "family": "visioscribe-backend-task",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "512",
+  "memory": "1024",
+  "executionRoleArn": "arn:aws:iam::${AWS_ACCOUNT_ID}:role/ecsTaskExecutionRole",
+  "containerDefinitions": [
+    {
+      "name": "backend",
+      "image": "${AWS_ACCOUNT_ID}.dkr.ecr.eu-north-1.amazonaws.com/visioscribe/backend:latest",
+      "essential": true,
+      "portMappings": [
+        {
+          "name": "backend-http",
+          "containerPort": 4000,
+          "protocol": "tcp",
+          "appProtocol": "http"
+        }
+      ],
+      "environment": [
+        { "name": "PORT", "value": "4000" },
+        { "name": "MODEL_API", "value": "http://model:5001" },
+        { "name": "REDIS_HOST", "value": "redis" },
+        { "name": "REDIS_PORT", "value": "6379" },
+        { "name": "REDIS_PASS", "value": "" },
+        { "name": "REDIS_NAME", "value": "" },
+        { "name": "ACCESS_TOKEN_EXPIRY", "value": "1d" },
+        { "name": "REFRESH_TOKEN_EXPIRY", "value": "10d" },
+        { "name": "SITE_NAME", "value": "VisioScribe" },
+        { "name": "OPEN_ROUTER_MODEL", "value": "openrouter/free" }
+      ],
+      "secrets": [
+        { "name": "MONGOATLASURL", "valueFrom": "arn:aws:secretsmanager:eu-north-1:${AWS_ACCOUNT_ID}:secret:visioscribe/prod:MONGOATLASURL::" },
+        { "name": "CORS_ORIGIN", "valueFrom": "arn:aws:secretsmanager:eu-north-1:${AWS_ACCOUNT_ID}:secret:visioscribe/prod:CORS_ORIGIN::" },
+        { "name": "ACCESS_TOKEN_SECRET", "valueFrom": "arn:aws:secretsmanager:eu-north-1:${AWS_ACCOUNT_ID}:secret:visioscribe/prod:ACCESS_TOKEN_SECRET::" },
+        { "name": "REFRESH_TOKEN_SECRET", "valueFrom": "arn:aws:secretsmanager:eu-north-1:${AWS_ACCOUNT_ID}:secret:visioscribe/prod:REFRESH_TOKEN_SECRET::" },
+        { "name": "CLOUDINARY_NAME", "valueFrom": "arn:aws:secretsmanager:eu-north-1:${AWS_ACCOUNT_ID}:secret:visioscribe/prod:CLOUDINARY_NAME::" },
+        { "name": "CLOUDINARY_API_KEY", "valueFrom": "arn:aws:secretsmanager:eu-north-1:${AWS_ACCOUNT_ID}:secret:visioscribe/prod:CLOUDINARY_API_KEY::" },
+        { "name": "CLOUDINARY_API_SECRET", "valueFrom": "arn:aws:secretsmanager:eu-north-1:${AWS_ACCOUNT_ID}:secret:visioscribe/prod:CLOUDINARY_API_SECRET::" },
+        { "name": "OPEN_ROUTER_API_KEY", "valueFrom": "arn:aws:secretsmanager:eu-north-1:${AWS_ACCOUNT_ID}:secret:visioscribe/prod:OPEN_ROUTER_API_KEY::" },
+        { "name": "EMAIL", "valueFrom": "arn:aws:secretsmanager:eu-north-1:${AWS_ACCOUNT_ID}:secret:visioscribe/prod:EMAIL::" },
+        { "name": "PASS", "valueFrom": "arn:aws:secretsmanager:eu-north-1:${AWS_ACCOUNT_ID}:secret:visioscribe/prod:PASS::" }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/visioscribe/backend",
+          "awslogs-region": "eu-north-1",
+          "awslogs-stream-prefix": "ecs"
+        }
+      }
+    }
+  ]
+}
