@@ -1,0 +1,122 @@
+# Production Docker Compose for AWS EC2 Deployment (pulls tagged images from Amazon ECR)
+# Usage:
+#   export ECR_URI=<ACCOUNT_ID>.dkr.ecr.eu-north-1.amazonaws.com
+#   export IMAGE_TAG=latest
+#   docker compose -f docker-compose.prod.yml pull
+#   docker compose -f docker-compose.prod.yml up -d
+
+services:
+  frontend:
+    image: ${ECR_URI}/visioscribe/frontend:${IMAGE_TAG:-latest}
+    container_name: visioscribe-frontend
+    environment:
+      - BACKEND_URL=http://backend:4000/api/
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - visioscribe-network
+
+  backend:
+    image: ${ECR_URI}/visioscribe/backend:${IMAGE_TAG:-latest}
+    container_name: visioscribe-backend
+    env_file:
+      - ./Backend/.env
+    environment:
+      - PORT=4000
+      - MODEL_API=http://model:5001
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASS=
+      - REDIS_NAME=
+    ports:
+      - "127.0.0.1:4000:4000"
+    depends_on:
+      - model
+      - redis
+    restart: unless-stopped
+    networks:
+      - visioscribe-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: visioscribe-redis
+    volumes:
+      - redis_data:/data
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - visioscribe-network
+
+  model:
+    image: ${ECR_URI}/visioscribe/model:${IMAGE_TAG:-latest}
+    container_name: visioscribe-model
+    env_file:
+      - ./Model_Backend/.env
+    environment:
+      - PORT=5001
+      - PRELOAD_BLIP=1
+    volumes:
+      - huggingface_cache:/root/.cache/huggingface
+    ports:
+      - "127.0.0.1:5001:5001"
+    restart: unless-stopped
+    networks:
+      - visioscribe-network
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: visioscribe-prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.docker.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--web.enable-lifecycle"
+    depends_on:
+      - backend
+      - model
+    restart: unless-stopped
+    networks:
+      - visioscribe-network
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: visioscribe-grafana
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-change_me_in_prod}
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/var/lib/grafana/dashboards/visioscribe_monitoring.json
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+    networks:
+      - visioscribe-network
+
+volumes:
+  huggingface_cache:
+  prometheus_data:
+  grafana_data:
+  redis_data:
+
+networks:
+  visioscribe-network:
+    driver: bridge
