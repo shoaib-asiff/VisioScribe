@@ -1,0 +1,53 @@
+groups:
+  - name: visioscribe_mlops_alerts
+    interval: 15s
+    rules:
+      - alert: VisioScribeDataDriftDetected
+        expr: visioscribe_evidently_dataset_drift_detected == 1
+        for: 30s
+        labels:
+          severity: warning
+          category: ml_drift
+        annotations:
+          summary: "Dataset or prediction drift detected in VisioScribe"
+          description: "Evidently AI flagged dataset-level drift (drift share={{ $value }}). Inspect /monitoring/report and consider retraining."
+
+      - alert: VisioScribeHighFallbackCaptionRate
+        expr: visioscribe_evidently_fallback_caption_ratio > 0.10
+        for: 30s
+        labels:
+          severity: critical
+          category: data_quality
+        annotations:
+          summary: "High boilerplate fallback caption ratio (>10%)"
+          description: "Fallback caption ratio is {{ $value | humanizePercentage }}. Check BLIP model readiness or OpenRouter API quota before running retraining."
+
+      - alert: VisioScribeHighCaptionLatency
+        expr: histogram_quantile(0.95, sum(rate(visioscribe_model_request_duration_seconds_bucket{endpoint="/caption"}[5m])) by (le)) > 10
+        for: 2m
+        labels:
+          severity: warning
+          category: latency
+        annotations:
+          summary: "High p95 /caption inference latency (>10s)"
+          description: "95th percentile latency on /caption exceeded 10 seconds ({{ $value }}s)."
+
+      - alert: VisioScribeModelBackendDown
+        expr: up{job="visioscribe-model-backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          category: availability
+        annotations:
+          summary: "VisioScribe Flask Model_Backend is unreachable"
+          description: "Prometheus failed to scrape visioscribe-model-backend for over 1 minute."
+
+      - alert: VisioScribeHighErrorRate
+        expr: (sum(rate(visioscribe_model_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(visioscribe_model_requests_total[5m])), 0.0001)) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+          category: reliability
+        annotations:
+          summary: "HTTP 5xx error rate above 5% on Model_Backend"
+          description: "Model_Backend 5xx error ratio is {{ $value | humanizePercentage }} over the last 5m."
