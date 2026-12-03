@@ -1,23 +1,27 @@
-import { useForm } from "react-hook-form";
-import { Container } from "../components";
-import { Input } from "../components/Input.jsx";
 import { useState } from "react";
-import { axiosInstance } from "../axios/axios.js";
+import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router";
 import { useDispatch, useSelector } from "react-redux";
+import { Link } from "react-router-dom";
+import { motion } from "framer-motion";
+import { ArrowLeft, Check, Key, Lock } from "lucide-react";
+import { Input } from "../components/Input.jsx";
 import { Button } from "../components/Button.jsx";
 import { Error } from "../components/Error.jsx";
+import { Scene3D } from "../components/Scene3D.jsx";
+import { TiltCard } from "../components/TiltCard.jsx";
+import { axiosInstance } from "../axios/axios.js";
 import { removeEmail } from "../features/forgetPassword/forgetSlice.js";
-import { ShieldCheck, Terminal, Key, ArrowLeft } from 'lucide-react';
-import { Link } from "react-router-dom";
 
 export function ChangePasswordPage() {
-  const { register, handleSubmit } = useForm();
+  const { register, handleSubmit, watch } = useForm();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const email = useSelector((state) => state?.forgetPassword?.email);
+
+  const newPass = watch("newPassword", "");
 
   const onSubmit = async (data) => {
     setIsLoading(true);
@@ -26,144 +30,126 @@ export function ChangePasswordPage() {
       const response = await axiosInstance.patch(
         "/api/v1/users/forget-password",
         {
-          email: email,
+          email,
           newPassword: data?.newPassword,
         }
-    );
-    console.log(response)
+      );
       if (response.status === 200) {
         dispatch(removeEmail());
-        setError("OTP Sent Successfully");
         navigate("/login");
       } else {
-        setError(response.message);
+        setError(response.message || "Could not update password");
       }
-    } catch (error) {
-      setError(error.message);
+    } catch (err) {
+      setError(err?.message || "Could not update password");
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-       <Container className="min-h-screen flex flex-col items-center justify-center pt-20 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
-      
-      {/* Ambient Glow */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-cyan-900/10 blur-[100px] rounded-full pointer-events-none opacity-40"></div>
-
+    <div className="relative min-h-screen flex items-center justify-center pt-28 pb-16 px-4 sm:px-6 lg:px-8 bg-[#06070c] overflow-hidden">
+      <Scene3D
+        variant="ambient"
+        className="fixed inset-0 w-full h-full z-0 opacity-60"
+      />
       {error && <Error error={error} />}
 
-      <div className="w-full max-w-md relative z-10">
-        
-        {/* --- Form Container (Robotic Interface) --- */}
-        <div className="relative group perspective-1000">
-          {/* Holographic Border Effect */}
-          <div className="absolute -inset-px bg-linear-to-b from-cyan-500/20 via-transparent to-cyan-500/20 rounded-xl opacity-50 blur-sm pointer-events-none"></div>
-
-          <div className="relative bg-[#0a111e]/95 border border-cyan-900/50 backdrop-blur-xl p-1 shadow-2xl">
-            
-            {/* Interface Header Bar */}
-            <div className="flex justify-between items-center px-4 py-2 bg-[#050b14] border-b border-cyan-900/30 mb-6">
-                <div className="flex items-center gap-2">
-                    <ShieldCheck size={14} className="text-cyan-500" />
-                    <span className="text-[10px] font-mono text-cyan-500 tracking-[0.2em] uppercase">Security_Override_V.2</span>
-                </div>
-                <div className="flex gap-1">
-                    <div className="w-1.5 h-1.5 bg-cyan-500 rounded-full animate-pulse"></div>
-                    <div className="w-1.5 h-1.5 bg-slate-700 rounded-full"></div>
-                </div>
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.55 }}
+        className="w-full max-w-md relative z-10"
+      >
+        <TiltCard maxTilt={4}>
+          <div className="glass-panel rounded-3xl p-7 sm:p-10">
+            {/* Stepper */}
+            <div className="flex items-center justify-center gap-2 mb-7">
+              <span className="h-1.5 w-8 rounded-full bg-emerald-400" />
+              <span className="h-1.5 w-8 rounded-full bg-emerald-400" />
+              <span className="h-1.5 w-8 rounded-full bg-indigo-400" />
             </div>
 
-            <form
-              onSubmit={handleSubmit(onSubmit)}
-              className="p-6 sm:p-10 space-y-8"
-            >
-              {/* Header */}
-              <div className="text-center relative">
-                <div className="inline-flex items-center justify-center p-4 rounded-full border border-cyan-500/10 bg-cyan-950/10 mb-5 relative group-hover:border-cyan-500/30 transition-colors">
-                   <div className="absolute inset-0 bg-cyan-400/5 blur-xl rounded-full"></div>
-                   <Key size={28} className="text-cyan-400 relative z-10" strokeWidth={1.5} />
-                </div>
-                <h1 className="text-3xl font-bold text-white mb-2 font-mono tracking-tight uppercase">
-                  Reset <span className="text-transparent bg-clip-text bg-linear-to-r from-cyan-400 to-purple-500">Password</span>
-                </h1>
-                <p className="text-slate-500 text-xs font-mono tracking-widest uppercase border-y border-slate-800/50 py-2 mx-auto max-w-[220px]">
-                  Authorize New Credentials
-                </p>
+            <div className="text-center mb-8">
+              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-500/15 border border-indigo-400/25 text-indigo-300">
+                <Key size={22} />
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+                Set new password
+              </h1>
+              <p className="text-sm text-slate-400 mt-1.5">
+                Choose a strong password for your VisioScribe account.
+              </p>
+            </div>
+
+            <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+              <Input
+                label="New password"
+                type="password"
+                icon={Lock}
+                placeholder="Enter new password"
+                disabled={isLoading}
+                {...register("newPassword", {
+                  required: true,
+                  validate: {
+                    matchPattern: (value) =>
+                      /^(?=.*[A-Za-z])(?=.*\d).{8,}$/.test(value) ||
+                      setError(
+                        "Password must be at least 8 characters with at least one letter and one number"
+                      ),
+                  },
+                })}
+              />
+
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { ok: newPass.length >= 8, label: "8+ characters" },
+                  { ok: /[A-Za-z]/.test(newPass), label: "1 letter" },
+                  { ok: /\d/.test(newPass), label: "1 number" },
+                ].map((rule) => (
+                  <span
+                    key={rule.label}
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium border transition-colors ${
+                      rule.ok
+                        ? "bg-emerald-500/15 border-emerald-400/30 text-emerald-300"
+                        : "bg-white/[0.03] border-white/10 text-slate-500"
+                    }`}
+                  >
+                    <Check size={10} />
+                    {rule.label}
+                  </span>
+                ))}
               </div>
 
-              {/* Input field */}
-              <div className="space-y-6">
-                <div className="space-y-1">
-                   {/* We assume Input is your custom robotic component. 
-                       If it's a standard input, the className 'futuristic-input' needs to be handled via CSS or wrapped manually.
-                       Here I assume the structure matches your Input.jsx props */}
-                   <Input
-                      label="New_Password"
-                      type="password"
-                      placeholder="ENTER NEW KEY..."
-                      className="futuristic-input"
-                      disabled={isLoading}
-                      {...register("newPassword", {
-                        required: true,
-                        validate: {
-                          matchPattern: (value) =>
-                            /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{8,}$/.test(value) ||
-                            setError(
-                              "Password must contain at least 8 characters, including at least one letter and one number"
-                            ),
-                        },
-                      })}
-                    />
-                </div>
-              </div>
-
-              {/* Submit button */}
               <Button
                 type="submit"
+                variant="primary"
                 disabled={isLoading}
-                className={`relative w-full py-4 text-sm font-bold font-mono uppercase tracking-widest transition-all duration-300 group overflow-hidden bg-transparent mt-6
-                ${isLoading ? "opacity-75 cursor-not-allowed" : ""}`}
+                className="w-full py-3.5"
               >
-                {/* Button Tech Background */}
-                <div className="absolute inset-0 border border-cyan-500/50 bg-cyan-950/20 skew-x-[-10deg] group-hover:border-cyan-400 group-hover:bg-cyan-900/40 transition-all"></div>
-                <div className="absolute inset-0 bg-[repeating-linear-gradient(45deg,transparent,transparent_2px,rgba(6,182,212,0.1)_2px,rgba(6,182,212,0.1)_4px)] opacity-0 group-hover:opacity-100 transition-opacity"></div>
-
-                {/* Shimmer Animation */}
-                <span className="absolute inset-0 w-full h-full bg-linear-to-r from-transparent via-cyan-400/10 to-transparent -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]"></span>
-
-                <span className="relative z-10 flex items-center justify-center gap-3 text-cyan-300 group-hover:text-white">
-                  {isLoading ? (
-                    <>
-                      <div className="w-4 h-4 border-2 border-cyan-400/30 border-t-cyan-400 rounded-full animate-spin"></div>
-                      <span>ENCRYPTING...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Terminal size={16} className="group-hover:text-yellow-300 transition-colors" />
-                      UPDATE_CREDENTIALS
-                    </>
-                  )}
-                </span>
+                {isLoading ? (
+                  <>
+                    <div className="h-4 w-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+                    Updating password…
+                  </>
+                ) : (
+                  "Update password"
+                )}
               </Button>
-
-              {/* Back to Sign In link */}
-              <div className="text-center pt-6 border-t border-slate-800/50 mt-4">
-                 <p className="text-[10px] text-slate-500 font-mono">
-                  RECALL_OLD_KEY?{" "}
-                  <Link
-                    to="/login"
-                    className="text-cyan-500 hover:text-white transition-colors duration-300 ml-2 border-b border-cyan-900/50 hover:border-cyan-400 pb-0.5 inline-flex items-center gap-1"
-                  >
-                    <ArrowLeft size={10} />
-                    RETURN_TO_LOGIN
-                  </Link>
-                </p>
-              </div>
             </form>
+
+            <div className="mt-7 pt-6 border-t border-white/[0.08] text-center">
+              <Link
+                to="/login"
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-400 hover:text-white transition-colors"
+              >
+                <ArrowLeft size={14} />
+                Back to sign in
+              </Link>
+            </div>
           </div>
-        </div>
-      </div>
-    </Container>
+        </TiltCard>
+      </motion.div>
+    </div>
   );
 }

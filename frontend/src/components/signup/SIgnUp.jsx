@@ -1,15 +1,25 @@
+import { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { Container } from "../container/Container.jsx";
+import { useDispatch } from "react-redux";
+import { useNavigate } from "react-router";
+import { Link } from "react-router-dom";
+import { motion } from "framer-motion";
+import {
+  ArrowRight,
+  AtSign,
+  Check,
+  Lock,
+  Mail,
+  Sparkles,
+  User,
+} from "lucide-react";
 import { Button } from "../Button.jsx";
 import { Input } from "../Input.jsx";
-import { useCallback, useEffect, useState } from "react";
-import { axiosInstance } from "../../axios/axios.js";
-import { useDispatch } from "react-redux";
-import { login } from "../../features/authentication/authSlice.js";
-import { useNavigate } from "react-router";
 import { Error } from "../Error.jsx";
-import { Link } from "react-router-dom";
-import { Zap, ShieldCheck, Terminal } from 'lucide-react';
+import { Scene3D } from "../Scene3D.jsx";
+import { TiltCard } from "../TiltCard.jsx";
+import { axiosInstance } from "../../axios/axios.js";
+import { login } from "../../features/authentication/authSlice.js";
 
 export function SignUp() {
   const [error, setError] = useState("");
@@ -17,6 +27,34 @@ export function SignUp() {
   const { register, handleSubmit, watch, setValue } = useForm();
   const dispatch = useDispatch();
   const navigate = useNavigate();
+
+  const passwordValue = watch("password", "");
+  const hasMinLen = passwordValue.length >= 8;
+  const hasLetter = /[A-Za-z]/.test(passwordValue);
+  const hasNumber = /\d/.test(passwordValue);
+
+  const slugTransformation = useCallback((value) => {
+    if (value && typeof value === "string") {
+      return value
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-zA-Z\d]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+    }
+    return "";
+  }, []);
+
+  useEffect(() => {
+    const subscription = watch((value, { name }) => {
+      if (name === "fullName") {
+        setValue("userName", slugTransformation(value.fullName), {
+          shouldValidate: true,
+        });
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, [slugTransformation, watch, setValue]);
+
   const submitForm = useCallback(
     async (data) => {
       setIsLoading(true);
@@ -38,196 +76,164 @@ export function SignUp() {
             dispatch(login({ userData: logInResponse.data.user }));
             navigate("/");
           } else {
-            setError(logInResponse.response.message);
+            setError(logInResponse?.message || "Account created. Please sign in.");
+            navigate("/login");
           }
         } else {
-          setError(logInResponse.message);
+          setError(response?.message || "Unable to create account");
         }
-      } catch (error) {
-        setError(error.message);
+      } catch (err) {
+        setError(err?.message || "Unable to create account");
       } finally {
         setIsLoading(false);
       }
     },
     [dispatch, navigate]
   );
-  const slugTransformation = useCallback((value) => {
-    if (value && typeof value === "string") {
-      return value
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-zA-Z\d]+/g, "-");
-    }
-    return "";
-  }, []);
-  useEffect(() => {
-    const input = watch((value, { name }) => {
-      if (name == "fullName") {
-        setValue("userName", slugTransformation(value.fullName), {
-          shouldValidate: true,
-        });
-      }
-    });
-    return () => input.unsubscribe();
-  }, [slugTransformation, watch, setValue]);
+
   return (
-    <Container className="min-h-screen flex items-center justify-center pt-20 px-4 sm:px-6 lg:px-8">
-      
-      {/* Ambient Glow */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-cyan-900/10 blur-[100px] rounded-full pointer-events-none opacity-40"></div>
+    <div className="relative min-h-screen flex items-center justify-center pt-28 pb-16 px-4 sm:px-6 lg:px-8 bg-[#06070c] overflow-hidden">
+      <Scene3D
+        variant="ambient"
+        className="fixed inset-0 w-full h-full z-0 opacity-60"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[560px] h-[560px] rounded-full bg-violet-600/15 blur-[130px]"
+      />
 
-      <div className="w-full max-w-md relative z-10">
-        
-        {error && <Error error={error} />}
+      {error && <Error error={error} />}
 
-        {/* --- Form Container (Robotic Interface) --- */}
-        <div className="relative group">
-          {/* Holographic Border Effect */}
-          <div className="absolute -inset-px bg-linear-to-b from-cyan-500/20 via-transparent to-cyan-500/20 rounded-xl opacity-50 blur-sm pointer-events-none"></div>
-
-          <div className="relative bg-[#080f1e]/90 border border-cyan-900/50 backdrop-blur-xl p-1 shadow-2xl">
-            
-            {/* Interface Header Bar */}
-            <div className="flex justify-between items-center px-4 py-2 bg-[#050b14] border-b border-cyan-900/30 mb-6">
-                <div className="flex items-center gap-2">
-                    <ShieldCheck size={14} className="text-cyan-500" />
-                    <span className="text-[10px] font-mono text-cyan-500 tracking-[0.2em] uppercase">Reg_Protocol_V.1</span>
-                </div>
-                <div className="flex gap-1">
-                    <div className="w-1.5 h-1.5 bg-cyan-500 rounded-full animate-pulse"></div>
-                    <div className="w-1.5 h-1.5 bg-slate-700 rounded-full"></div>
-                </div>
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+        className="w-full max-w-md relative z-10"
+      >
+        <TiltCard maxTilt={4} spotlightColor="rgba(168, 85, 247, 0.16)">
+          <div className="glass-panel rounded-3xl p-7 sm:p-10">
+            <div className="text-center mb-8">
+              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-sky-400 shadow-[0_10px_28px_-6px_rgba(99,102,241,0.75)]">
+                <Sparkles className="h-5 w-5 text-white" />
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+                Create your account
+              </h1>
+              <p className="text-sm text-slate-400 mt-1.5">
+                Save caption history and access your personal vision workspace.
+              </p>
             </div>
 
-            <form
-              onSubmit={handleSubmit(submitForm)}
-              className="p-6 sm:p-10 space-y-8"
-            >
-              {/* Header */}
-              <div className="text-center relative">
-                <div className="inline-flex items-center justify-center p-4 rounded-full border border-cyan-500/10 bg-cyan-950/10 mb-5 relative group-hover:border-cyan-500/30 transition-colors">
-                   <div className="absolute inset-0 bg-cyan-400/5 blur-xl rounded-full"></div>
-                   <Terminal size={28} className="text-cyan-400 relative z-10" strokeWidth={1.5} />
-                </div>
-                <h1 className="text-3xl font-bold text-white mb-2 font-mono tracking-tight uppercase">
-                  Create <span className="text-transparent bg-clip-text bg-linear-to-r from-cyan-400 to-blue-500">Account</span>
-                </h1>
-                <p className="text-slate-500 text-xs font-mono tracking-widest uppercase border-y border-slate-800/50 py-2 mx-auto max-w-[200px]">
-                  Initialize Registration
-                </p>
-              </div>
+            <form onSubmit={handleSubmit(submitForm)} className="space-y-4">
+              <Input
+                type="text"
+                label="Full name"
+                icon={User}
+                placeholder="Shoaib Asif"
+                disabled={isLoading}
+                {...register("fullName", { required: true })}
+              />
 
-              {/* Input fields */}
-              <div className="space-y-6">
-                <div className="space-y-1">
-                  <Input
-                    type="text"
-                    label="Full Name"
-                    placeholder="ENTER FULL NAME..."
-                    className="futuristic-input"
-                    disabled={isLoading}
-                    {...register("fullName", {
-                      required: true,
-                    })}
-                  />
-                </div>
+              <Input
+                type="text"
+                label="Username"
+                icon={AtSign}
+                placeholder="shoaib-asif"
+                hint="Auto-generated from your name (you can customize it)."
+                disabled={isLoading}
+                {...register("userName", { required: true })}
+              />
 
-                <div className="space-y-1">
-                  <Input
-                    type="text"
-                    label="User Name"
-                    placeholder="ENTER USERNAME..."
-                    disabled // Preserved existing logic
-                    className="futuristic-input opacity-70 cursor-not-allowed"
-                    {...register("userName", {
-                      required: true,
-                    })}
-                  />
-                </div>
+              <Input
+                type="email"
+                label="Email address"
+                icon={Mail}
+                placeholder="you@example.com"
+                disabled={isLoading}
+                {...register("email", {
+                  required: true,
+                  validate: {
+                    matchPattern: (value) =>
+                      /^(?=.{1,254}$)(?=.{1,64}@)(?![.])(?!.*\.\.)[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+(?<![.])@(?:(?!-)[A-Za-z0-9-]{1,63}(?<!-)\.)+[A-Za-z]{2,63}$/.test(
+                        value
+                      ) || setError("Please enter a valid email address"),
+                  },
+                })}
+              />
 
-                <div className="space-y-1">
-                  <Input
-                    type="email"
-                    label="Email"
-                    placeholder="ENTER EMAIL ADDRESS..."
-                    className="futuristic-input"
-                    disabled={isLoading}
-                    {...register("email", {
-                      required: true,
-                      validate: {
-                        matchPattern: (value) =>
-                          /^(?=.{1,254}$)(?=.{1,64}@)(?![.])(?!.*\.\.)[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+(?<![.])@(?:(?!-)[A-Za-z0-9-]{1,63}(?<!-)\.)+[A-Za-z]{2,63}$/.test(
-                            value
-                          ) || setError("Invalid email address"),
-                      },
-                    })}
-                  />
-                </div>
+              <div className="space-y-2.5">
+                <Input
+                  type="password"
+                  label="Password"
+                  icon={Lock}
+                  placeholder="Create a strong password"
+                  disabled={isLoading}
+                  {...register("password", {
+                    required: true,
+                    validate: {
+                      matchPattern: (value) =>
+                        /^(?=.*[A-Za-z])(?=.*\d).{8,}$/.test(value) ||
+                        setError(
+                          "Password must be at least 8 characters with at least one letter and one number"
+                        ),
+                    },
+                  })}
+                />
 
-                <div className="space-y-1">
-                  <Input
-                    type="password"
-                    label="Password"
-                    placeholder="SET PASSWORD..."
-                    className="futuristic-input"
-                    disabled={isLoading}
-                    {...register("password", {
-                      required: true,
-                      validate: {
-                        matchPattern: (value) =>
-                          /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{8,}$/.test(value) ||
-                          setError(
-                            "Password must contain at least 8 characters, including at least one letter and one number"
-                          ),
-                      },
-                    })}
-                  />
+                {/* Live Password Strength Hints */}
+                <div className="flex flex-wrap gap-2 pt-0.5">
+                  {[
+                    { ok: hasMinLen, label: "8+ characters" },
+                    { ok: hasLetter, label: "1 letter" },
+                    { ok: hasNumber, label: "1 number" },
+                  ].map((rule) => (
+                    <span
+                      key={rule.label}
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium border transition-colors ${
+                        rule.ok
+                          ? "bg-emerald-500/15 border-emerald-400/30 text-emerald-300"
+                          : "bg-white/[0.03] border-white/10 text-slate-500"
+                      }`}
+                    >
+                      <Check size={10} />
+                      {rule.label}
+                    </span>
+                  ))}
                 </div>
               </div>
 
-              {/* Submit button */}
               <Button
                 type="submit"
+                variant="primary"
                 disabled={isLoading}
-                className={`relative w-full py-4 text-sm font-bold font-mono uppercase tracking-widest transition-all duration-300 group overflow-hidden bg-transparent mt-2
-                ${isLoading ? "opacity-75 cursor-not-allowed" : ""}`}
+                className="w-full py-3.5 text-sm mt-2"
               >
-                {/* Button Tech Background */}
-                <div className="absolute inset-0 border border-cyan-500/50 bg-cyan-950/20 skew-x-[-10deg] group-hover:border-cyan-400 group-hover:bg-cyan-900/40 transition-all"></div>
-                <div className="absolute inset-0 bg-[repeating-linear-gradient(45deg,transparent,transparent_2px,rgba(6,182,212,0.1)_2px,rgba(6,182,212,0.1)_4px)] opacity-0 group-hover:opacity-100 transition-opacity"></div>
-
-                {/* Shimmer Animation */}
-                <span className="absolute inset-0 w-full h-full bg-linear-to-r from-transparent via-cyan-400/10 to-transparent -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]"></span>
-
-                <span className="relative z-10 flex items-center justify-center gap-3 text-cyan-300 group-hover:text-white">
-                  {isLoading && (
-                    <div className="w-4 h-4 border-2 border-cyan-400/30 border-t-cyan-400 rounded-full animate-spin"></div>
-                  )}
-                  {isLoading ? "PROCESSING..." : (
-                    <>
-                      <Zap size={16} className="group-hover:text-yellow-300 transition-colors" />
-                      SIGN_UP
-                    </>
-                  )}
-                </span>
+                {isLoading ? (
+                  <>
+                    <div className="h-4 w-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+                    Creating account…
+                  </>
+                ) : (
+                  <>
+                    Create account
+                    <ArrowRight size={16} />
+                  </>
+                )}
               </Button>
-
-              {/* Log in link */}
-              <div className="text-center pt-6 border-t border-slate-800/50 mt-4">
-                 <p className="text-[10px] text-slate-500 font-mono">
-                  ALREADY_REGISTERED?{" "}
-                  <Link
-                    to="/login"
-                    className="text-cyan-500 hover:text-white transition-colors duration-300 ml-2 border-b border-cyan-900/50 hover:border-cyan-400 pb-0.5"
-                  >
-                    ACCESS_TERMINAL
-                  </Link>
-                </p>
-              </div>
             </form>
+
+            <div className="mt-7 pt-6 border-t border-white/[0.08] text-center text-sm text-slate-400">
+              Already have an account?{" "}
+              <Link
+                to="/login"
+                className="font-semibold text-indigo-300 hover:text-white transition-colors"
+              >
+                Sign in
+              </Link>
+            </div>
           </div>
-        </div>
-      </div>
-    </Container>
+        </TiltCard>
+      </motion.div>
+    </div>
   );
 }
