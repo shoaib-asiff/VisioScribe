@@ -14,4 +14,4 @@ COPY data ./data
 ENV PORT=5001
 EXPOSE 5001
 
-CMD ["python", "Model_Backend/app.py"]
+CMD ["gunicorn", "--chdir", "/app/Model_Backend", "--bind", "0.0.0.0:5001", "--workers", "1", "--threads", "4", "--timeout", "180", "app:app"]
