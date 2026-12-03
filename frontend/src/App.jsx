@@ -1,44 +1,52 @@
 import { Outlet } from "react-router";
-import { Container, Header } from "./components";
+import { Header } from "./components";
+import { SmoothScroll } from "./components/SmoothScroll.jsx";
 import { useEffect, useState } from "react";
 import { useDispatch } from "react-redux";
 import { axiosInstance } from "./axios/axios.js";
 import { login } from "./features/authentication/authSlice.js";
-import { Error } from "./components/Error.jsx";
 import { MainLoading } from "./components/MainLoading.jsx";
+
 function App() {
-  const [error, setError] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const dispatch = useDispatch();
 
   useEffect(() => {
+    let mounted = true;
     const fetchCurrentUser = async () => {
-      setIsLoading(true);
-      setError("");
       try {
         const currentUserResponse = await axiosInstance.get(
           "/api/v1/users/current-user"
         );
-        if (currentUserResponse.status === 200) {
-          dispatch(login({ userData: currentUserResponse?.data }));
+        if (mounted && currentUserResponse.status === 200 && currentUserResponse?.data) {
+          dispatch(login({ userData: currentUserResponse.data }));
         }
-      } catch (error) {
-        setError(error?.response?.message);
+      } catch {
+        // Guest session — stay gracefully unauthenticated without showing an error banner
       } finally {
-        setIsLoading(false);
+        if (mounted) setIsLoading(false);
       }
     };
-    
+
     fetchCurrentUser();
+    return () => {
+      mounted = false;
+    };
   }, [dispatch]);
-  return isLoading ? (
-    <MainLoading />
-  ) : (
-    <Container>
-      {error && <Error error={error} />}
-      <Header />
-      <Outlet />
-    </Container>
+
+  if (isLoading) {
+    return <MainLoading />;
+  }
+
+  return (
+    <SmoothScroll>
+      <div className="min-h-screen bg-[#06070c] text-slate-100 flex flex-col relative">
+        <Header />
+        <main className="flex-1 w-full">
+          <Outlet />
+        </main>
+      </div>
+    </SmoothScroll>
   );
 }
 

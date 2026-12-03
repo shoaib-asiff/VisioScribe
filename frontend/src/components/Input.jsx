@@ -1,52 +1,55 @@
-import { forwardRef, useId } from "react";
-import { Terminal, Hash } from "lucide-react";
+import { forwardRef, useId, useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 
 export const Input = forwardRef(
-  ({ type = "text", label, className, ...props }, ref) => {
+  ({ type = "text", label, icon: Icon, hint, className = "", ...props }, ref) => {
     const id = useId();
+    const [showPassword, setShowPassword] = useState(false);
+    const isPassword = type === "password";
+    const resolvedType = isPassword && showPassword ? "text" : type;
+
     return (
-      <div className="relative group font-sans">
-        {/* --- Label Section --- */}
+      <div className="w-full space-y-2">
         {label && (
           <label
             htmlFor={id}
-            className="flex items-center gap-2 text-[10px] font-bold font-mono text-cyan-500/70 mb-2 uppercase tracking-[0.2em] group-focus-within:text-cyan-400 transition-colors"
+            className="block text-xs font-medium text-slate-300 tracking-wide"
           >
-            <Terminal size={10} className="opacity-50" />
             {label}
           </label>
         )}
 
-        <div className="relative">
-          {/* --- Input Field --- */}
+        <div className="relative group">
+          {Icon && (
+            <div className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-indigo-400 transition-colors">
+              <Icon size={17} />
+            </div>
+          )}
+
           <input
-            type={type}
+            type={resolvedType}
             id={id}
             ref={ref}
-            className={`w-full px-4 py-3.5 bg-[#0a111e]/90 border border-cyan-900/30 rounded-sm
-            text-cyan-100 placeholder-slate-600 font-mono text-sm
-            focus:outline-none focus:border-cyan-500/50 focus:bg-[#0c1629]
-            focus:shadow-[0_0_20px_rgba(6,182,212,0.1)] 
-            transition-all duration-300
-            ${className || ""}`}
+            className={`w-full rounded-xl bg-white/[0.04] border border-white/10 py-3 text-sm text-white placeholder-slate-500 outline-none transition-all duration-200 focus:border-indigo-400/70 focus:bg-white/[0.06] focus:ring-4 focus:ring-indigo-500/15 disabled:opacity-55 disabled:cursor-not-allowed ${
+              Icon ? "pl-11" : "pl-4"
+            } ${isPassword ? "pr-11" : "pr-4"} ${className}`}
             {...props}
           />
 
-          {/* --- Robotic Accents (Decorations) --- */}
-
-          {/* 1. Corner Brackets */}
-          <div className="absolute top-0 left-0 w-2 h-2 border-t border-l border-cyan-700 group-focus-within:border-cyan-400 transition-colors pointer-events-none"></div>
-          <div className="absolute bottom-0 right-0 w-2 h-2 border-b border-r border-cyan-700 group-focus-within:border-cyan-400 transition-colors pointer-events-none"></div>
-
-          {/* 2. Scanning Laser Effect (Bottom Border) */}
-          <div className="absolute bottom-0 left-0 h-px bg-cyan-400 w-0 group-focus-within:w-full transition-all duration-700 ease-out shadow-[0_0_10px_rgba(34,211,238,0.8)] pointer-events-none"></div>
-
-          {/* 3. Inner Holographic Glint */}
-          <div className="absolute inset-0 bg-linear-to-r from-cyan-500/0 via-cyan-500/5 to-cyan-500/0 opacity-0 group-focus-within:opacity-100 transition-opacity duration-500 pointer-events-none"></div>
-
-          {/* 4. Side Tech Bits */}
-          <div className="absolute right-0 top-1/2 -translate-y-1/2 w-1 h-4 bg-cyan-900/20 group-focus-within:bg-cyan-500/20 transition-colors pointer-events-none"></div>
+          {isPassword && (
+            <button
+              type="button"
+              tabIndex={-1}
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-200 transition-colors cursor-pointer"
+            >
+              {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+            </button>
+          )}
         </div>
+
+        {hint && <p className="text-[11px] text-slate-500">{hint}</p>}
       </div>
     );
   }

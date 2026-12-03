@@ -7,33 +7,48 @@ import { MainLoading } from "./MainLoading.jsx";
 
 export function AuthLayout({ children, isAuthReuired = false }) {
   const navigate = useNavigate();
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(isAuthReuired);
   const isLoggedIn = useSelector((state) => state?.auth?.loginStatus);
   const dispatch = useDispatch();
   const isUserFetched = useRef(false);
 
   useEffect(() => {
-    const logger = async () => {
+    let active = true;
+    const verifyAuth = async () => {
+      if (!isAuthReuired) {
+        setIsLoading(false);
+        return;
+      }
+
+      if (isLoggedIn) {
+        setIsLoading(false);
+        return;
+      }
+
       setIsLoading(true);
-      if (!isLoggedIn) {
-        try {
-          const response = await axiosInstance.get(
-            "/api/v1/users/current-user"
-          );
-          if (response?.status === 200) {
-            dispatch(login({ userData: response?.data }));
-            isUserFetched.current = true;
+      try {
+        const response = await axiosInstance.get("/api/v1/users/current-user");
+        if (active && response?.status === 200 && response?.data) {
+          dispatch(login({ userData: response.data }));
+          isUserFetched.current = true;
+        }
+      } catch {
+        isUserFetched.current = false;
+      } finally {
+        if (active) {
+          setIsLoading(false);
+          if (!isUserFetched.current) {
+            navigate("/login");
           }
-        } catch (error) {
-          isUserFetched.current = false;
         }
       }
-      setIsLoading(false);
-      if (isAuthReuired && !(isLoggedIn || isUserFetched.current)) {
-        navigate("/login");
-      }
     };
-    logger();
-  }, [isAuthReuired, isLoggedIn, navigate]);
+
+    verifyAuth();
+    return () => {
+      active = false;
+    };
+  }, [isAuthReuired, isLoggedIn, navigate, dispatch]);
+
   return isLoading ? <MainLoading /> : <>{children}</>;
 }

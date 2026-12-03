@@ -1,176 +1,99 @@
-import { Container } from "./container/Container.jsx";
-import {
-  Loader2,
-  User,
-  Cpu,
-  Image as ImageIcon,
-  FileText,
-  Activity,
-  Zap,
-} from "lucide-react";
+import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
+import { Check, Sparkles } from "lucide-react";
+
+const PIPELINE_STEPS = [
+  "Encoding image pixels & color tensors",
+  "Running Salesforce BLIP vision transformer",
+  "Refining natural language expression",
+  "Saving session & syncing telemetry",
+];
 
 export function Loading() {
+  const [activeStep, setActiveStep] = useState(0);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setActiveStep((prev) =>
+        prev < PIPELINE_STEPS.length - 1 ? prev + 1 : prev
+      );
+    }, 2400);
+    return () => clearInterval(interval);
+  }, []);
+
   return (
-    <Container className="min-h-screen flex items-center justify-center px-4 sm:px-6 lg:px-8 relative overflow-hidden">
-      {/* --- Ambient Digital Glow --- */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-cyan-500/10 rounded-full blur-[100px] animate-pulse"></div>
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="max-w-xl mx-auto my-12"
+    >
+      <div className="glass-panel rounded-3xl p-8 sm:p-10 text-center relative overflow-hidden">
         <div
-          className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-purple-500/10 rounded-full blur-[100px] animate-pulse"
-          style={{ animationDelay: "1s" }}
-        ></div>
-      </div>
+          aria-hidden="true"
+          className="absolute -top-24 left-1/2 -translate-x-1/2 w-72 h-72 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none"
+        />
 
-      <div className="relative z-10 w-full max-w-2xl">
-        {/* --- Main Loading Module --- */}
-        <div className="relative group">
-          {/* Holographic Border */}
-          <div className="absolute -inset-px bg-linear-to-b from-cyan-500/20 via-transparent to-cyan-500/20 rounded-xl opacity-50 blur-sm pointer-events-none"></div>
-
-          {/* Main Card */}
-          <div className="relative bg-[#0a111e]/95 border border-cyan-900/50 backdrop-blur-xl p-8 sm:p-12 shadow-2xl overflow-hidden">
-            {/* Tech Corners */}
-            <div className="absolute top-0 left-0 w-4 h-4 border-t-2 border-l-2 border-cyan-500 z-20"></div>
-            <div className="absolute bottom-0 right-0 w-4 h-4 border-b-2 border-r-2 border-cyan-500 z-20"></div>
-            <div className="absolute top-0 right-0 w-4 h-4 border-t-2 border-r-2 border-cyan-900/50 z-20"></div>
-            <div className="absolute bottom-0 left-0 w-4 h-4 border-b-2 border-l-2 border-cyan-900/50 z-20"></div>
-
-            {/* Header with animated icon */}
-            <div className="text-center mb-10 relative">
-              <div className="relative inline-block mb-6">
-                {/* Rotating Tech Ring */}
-                <div className="relative w-24 h-24 mx-auto flex items-center justify-center">
-                  <div className="absolute inset-0 border-2 border-dashed border-cyan-500/30 rounded-full animate-spin-slow"></div>
-                  <div className="absolute inset-2 border border-cyan-500/20 rounded-full"></div>
-
-                  {/* Center Icon */}
-                  <div className="relative z-10 bg-[#0a111e] p-3 rounded-full border border-cyan-500/50 shadow-[0_0_15px_rgba(6,182,212,0.3)]">
-                    <Loader2 className="w-10 h-10 text-cyan-400 animate-spin" />
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <h1 className="text-2xl sm:text-3xl font-bold text-white font-mono tracking-tighter uppercase">
-                  System{" "}
-                  <span className="text-transparent bg-clip-text bg-linear-to-r from-cyan-400 to-purple-400">
-                    Processing
-                  </span>
-                </h1>
-                <div className="flex items-center justify-center gap-2">
-                  <Activity size={14} className="text-cyan-500 animate-pulse" />
-                  <p className="text-slate-500 text-xs font-mono tracking-[0.2em] uppercase">
-                    Analyzing_Data_Stream...
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Animated avatars section */}
-            <div className="flex items-center justify-center gap-4 sm:gap-8 mb-10 relative">
-              {/* User Avatar (Source) */}
-              <div className="relative group/user flex flex-col items-center gap-2">
-                <div className="relative w-14 h-14 bg-[#0d1626] border border-cyan-500/30 flex items-center justify-center clip-path-hexagon">
-                  <div className="absolute inset-0 bg-cyan-500/10 animate-pulse"></div>
-                  <User className="w-6 h-6 text-cyan-400" />
-                </div>
-                <span className="text-[10px] text-cyan-500/70 font-mono uppercase tracking-wider">
-                  Source
-                </span>
-              </div>
-
-              {/* Animated Connection Line */}
-              <div className="flex-1 max-w-[100px] sm:max-w-[140px] relative h-8 flex items-center">
-                {/* Track */}
-                <div className="w-full h-0.5 bg-slate-800 relative overflow-hidden">
-                  {/* Data Packet */}
-                  <div className="absolute top-0 left-0 h-full w-1/3 bg-linear-to-r from-transparent via-cyan-400 to-transparent animate-slide-right"></div>
-                </div>
-
-                {/* Floating Bits */}
-                <div className="absolute top-0 left-1/4 w-1 h-1 bg-cyan-500 rounded-full animate-ping"></div>
-                <div
-                  className="absolute bottom-0 left-2/3 w-1 h-1 bg-purple-500 rounded-full animate-ping"
-                  style={{ animationDelay: "0.3s" }}
-                ></div>
-              </div>
-
-              {/* Bot Avatar (Target) */}
-              <div className="relative group/bot flex flex-col items-center gap-2">
-                <div className="relative w-14 h-14 bg-[#0d1626] border border-purple-500/30 flex items-center justify-center clip-path-hexagon">
-                  <div
-                    className="absolute inset-0 bg-purple-500/10 animate-pulse"
-                    style={{ animationDelay: "0.5s" }}
-                  ></div>
-                  <Cpu className="w-6 h-6 text-purple-400" />
-                </div>
-                <span className="text-[10px] text-purple-500/70 font-mono uppercase tracking-wider">
-                  AI_Core
-                </span>
-              </div>
-            </div>
-
-            {/* Loading progress bar */}
-            <div className="mb-8 relative">
-              <div className="flex justify-between text-[10px] font-mono text-slate-500 mb-1">
-                <span>PROGRESS</span>
-                <span className="animate-pulse">COMPUTING...</span>
-              </div>
-              <div className="relative h-1.5 bg-[#050b14] border border-slate-700 w-full overflow-hidden">
-                <div className="absolute inset-0 bg-[repeating-linear-gradient(45deg,transparent,transparent_2px,rgba(6,182,212,0.2)_2px,rgba(6,182,212,0.2)_4px)] opacity-30"></div>
-                <div className="absolute inset-y-0 left-0 bg-cyan-500 w-1/3 animate-progress-loading shadow-[0_0_10px_rgba(34,211,238,0.5)]"></div>
-              </div>
-            </div>
-
-            {/* Animated loading dots (Status Indicators) */}
-            <div className="flex items-center justify-center gap-3 mb-8">
-              <div className="w-1.5 h-1.5 bg-cyan-500 rounded-sm animate-bounce"></div>
-              <div
-                className="w-1.5 h-1.5 bg-purple-500 rounded-sm animate-bounce"
-                style={{ animationDelay: "0.15s" }}
-              ></div>
-              <div
-                className="w-1.5 h-1.5 bg-cyan-500 rounded-sm animate-bounce"
-                style={{ animationDelay: "0.3s" }}
-              ></div>
-            </div>
-
-            {/* Feature icons - Data Modules */}
-            <div className="grid grid-cols-3 gap-3 border-t border-slate-800/50 pt-6">
-              {/* Module 1 */}
-              <div className="text-center group flex flex-col items-center gap-2">
-                <div className="p-2 rounded-sm bg-[#0d1626] border border-slate-700 group-hover:border-cyan-500/50 transition-colors">
-                  <ImageIcon className="w-4 h-4 text-cyan-400" />
-                </div>
-                <p className="text-[10px] text-slate-500 font-mono uppercase">
-                  IMG_Parse
-                </p>
-              </div>
-
-              {/* Module 2 */}
-              <div className="text-center group flex flex-col items-center gap-2">
-                <div className="p-2 rounded-sm bg-[#0d1626] border border-slate-700 group-hover:border-purple-500/50 transition-colors">
-                  <Zap className="w-4 h-4 text-purple-400 animate-pulse" />
-                </div>
-                <p className="text-[10px] text-slate-500 font-mono uppercase">
-                  Neural_Net
-                </p>
-              </div>
-
-              {/* Module 3 */}
-              <div className="text-center group flex flex-col items-center gap-2">
-                <div className="p-2 rounded-sm bg-[#0d1626] border border-slate-700 group-hover:border-cyan-500/50 transition-colors">
-                  <FileText className="w-4 h-4 text-cyan-400" />
-                </div>
-                <p className="text-[10px] text-slate-500 font-mono uppercase">
-                  Log_Gen
-                </p>
-              </div>
-            </div>
+        {/* 3D-inspired concentric orbital spinner */}
+        <div className="relative mx-auto mb-8 h-24 w-24 flex items-center justify-center">
+          <motion.div
+            animate={{ rotate: 360 }}
+            transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
+            className="absolute inset-0 rounded-full border-2 border-transparent border-t-indigo-400 border-r-sky-400"
+          />
+          <motion.div
+            animate={{ rotate: -360 }}
+            transition={{ duration: 4.5, repeat: Infinity, ease: "linear" }}
+            className="absolute inset-2.5 rounded-full border-2 border-transparent border-b-violet-400 border-l-sky-300/70"
+          />
+          <div className="relative flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500/30 to-sky-500/20 border border-white/15">
+            <Sparkles className="h-5 w-5 text-sky-300 animate-pulse" />
           </div>
         </div>
-      </div>
 
-    </Container>
+        <h3 className="text-xl font-bold text-white mb-2">
+          Generating your caption
+        </h3>
+        <p className="text-sm text-slate-400 mb-8">
+          Our multimodal BLIP pipeline is analyzing visual composition and context.
+        </p>
+
+        {/* Live pipeline step progress */}
+        <div className="space-y-3 text-left">
+          {PIPELINE_STEPS.map((label, idx) => {
+            const done = idx < activeStep;
+            const current = idx === activeStep;
+            return (
+              <div
+                key={label}
+                className={`flex items-center gap-3 rounded-xl px-4 py-2.5 text-xs sm:text-sm transition-all duration-300 border ${
+                  current
+                    ? "bg-indigo-500/12 border-indigo-400/30 text-white"
+                    : done
+                    ? "bg-emerald-500/8 border-emerald-500/20 text-emerald-300"
+                    : "bg-white/[0.02] border-white/5 text-slate-500"
+                }`}
+              >
+                <div
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
+                    done
+                      ? "bg-emerald-500 text-slate-950"
+                      : current
+                      ? "bg-indigo-500/30 border border-indigo-400"
+                      : "bg-white/5 border border-white/10"
+                  }`}
+                >
+                  {done ? (
+                    <Check size={12} strokeWidth={3} />
+                  ) : current ? (
+                    <span className="h-2 w-2 rounded-full bg-sky-300 animate-ping" />
+                  ) : null}
+                </div>
+                <span className="font-medium">{label}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </motion.div>
   );
 }

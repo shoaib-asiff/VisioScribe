@@ -1,27 +1,42 @@
-export function Button({children, className, onClick, ...props}) {
-    return <button
-      className={`group relative px-8 py-3 bg-transparent overflow-hidden transition-all duration-300 active:scale-95 ${className}`}
+export function Button({
+  children,
+  className = "",
+  variant = "primary",
+  onClick,
+  type = "button",
+  disabled = false,
+  ...props
+}) {
+  const variants = {
+    primary:
+      "bg-gradient-to-r from-indigo-500 via-violet-500 to-sky-500 text-white shadow-[0_10px_30px_-10px_rgba(99,102,241,0.75)] hover:shadow-[0_14px_38px_-8px_rgba(56,189,248,0.65)] hover:brightness-110 border border-white/15",
+    secondary:
+      "bg-white/[0.05] hover:bg-white/[0.1] text-slate-100 border border-white/10 hover:border-white/20 backdrop-blur-md",
+    ghost:
+      "bg-transparent hover:bg-white/[0.06] text-slate-300 hover:text-white border border-transparent",
+    danger:
+      "bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 hover:text-rose-200 border border-rose-500/30 hover:border-rose-400/50",
+  };
+
+  return (
+    <button
+      type={type}
+      disabled={disabled}
       onClick={onClick}
+      className={`group relative inline-flex items-center justify-center gap-2.5 rounded-xl px-6 py-3 text-sm font-semibold tracking-tight transition-all duration-300 active:scale-[0.98] disabled:opacity-55 disabled:cursor-not-allowed cursor-pointer overflow-hidden ${
+        variants[variant] || variants.primary
+      } ${className}`}
       {...props}
     >
-      {/* --- 1. Tech Frame Background (Skewed) --- */}
-      <div className="absolute inset-0 border border-cyan-500/50 bg-cyan-950/20 skew-x-[-15deg] group-hover:border-cyan-400 group-hover:bg-cyan-900/40 transition-all duration-300 ease-out shadow-[0_0_15px_rgba(6,182,212,0.1)] group-hover:shadow-[0_0_25px_rgba(6,182,212,0.3)]"></div>
-
-      {/* --- 2. Scanline Texture (Reveal on Hover) --- */}
-      <div className="absolute inset-0 bg-[repeating-linear-gradient(45deg,transparent,transparent_2px,rgba(6,182,212,0.1)_2px,rgba(6,182,212,0.1)_4px)] opacity-0 group-hover:opacity-100 transition-opacity duration-300 skew-x-[-15deg]"></div>
-
-      {/* --- 3. Holographic Shimmer Animation --- */}
-      <div className="absolute inset-0 w-full h-full bg-linear-to-r from-transparent via-cyan-400/20 to-transparent -translate-x-[150%] group-hover:animate-[shimmer_1.5s_infinite] skew-x-[-15deg]"></div>
-
-      {/* --- 4. Micro-UI Decor (Corner Bits) --- */}
-      <div className="absolute top-0 left-0 w-2 h-2 border-t border-l border-cyan-300 opacity-50 group-hover:opacity-100 transition-opacity"></div>
-      <div className="absolute bottom-0 right-0 w-2 h-2 border-b border-r border-cyan-300 opacity-50 group-hover:opacity-100 transition-opacity"></div>
-      <div className="absolute bottom-0 left-2 w-1 h-1 bg-cyan-500/50 rounded-full opacity-0 group-hover:opacity-100 transition-opacity delay-100"></div>
-
-      {/* --- 5. Content Projection --- */}
-      <span className="relative z-10 flex items-center justify-center gap-2 font-mono text-sm font-bold text-cyan-400 uppercase tracking-widest group-hover:text-cyan-100 transition-colors shadow-black/50 drop-shadow-md">
+      {variant === "primary" && !disabled && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 w-full h-full bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:animate-shimmer"
+        />
+      )}
+      <span className="relative z-10 inline-flex items-center justify-center gap-2">
         {children}
       </span>
-
     </button>
+  );
 }

@@ -1,78 +1,148 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: "Instrument Serif", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    background-color: #06070c;
+    color: #f8fafc;
+    font-family: var(--font-sans);
+    scroll-behavior: auto;
+  }
+
+  html.lenis,
+  html.lenis body {
+    height: auto;
+  }
+
+  .lenis.lenis-smooth {
+    scroll-behavior: auto !important;
+  }
+
+  .lenis.lenis-smooth [data-lenis-prevent] {
+    overscroll-behavior: contain;
+  }
+
+  body {
+    overflow-x: hidden;
+    background-color: #06070c;
+  }
+}
+
+/* Editorial serif accent */
+.font-editorial {
+  font-family: var(--font-serif);
+}
+
+/* Smoked glass surface system */
+.glass-panel {
+  background: linear-gradient(
+    180deg,
+    rgba(19, 23, 38, 0.72) 0%,
+    rgba(11, 14, 24, 0.82) 100%
+  );
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    0 20px 50px -20px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+}
+
+.glass-panel-hover {
+  transition: border-color 0.35s ease, box-shadow 0.35s ease, transform 0.35s ease;
+}
+
+.glass-panel-hover:hover {
+  border-color: rgba(129, 140, 248, 0.32);
+  box-shadow:
+    0 24px 60px -18px rgba(79, 70, 229, 0.22),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+}
+
+/* Luminous gradient text */
+.text-gradient-brand {
+  background: linear-gradient(125deg, #ffffff 0%, #c7d2fe 45%, #38bdf8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Ambient noise layer */
+.noise-overlay {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 0);
+  background-size: 28px 28px;
+}
+
+/* Animations */
 @keyframes shimmer {
-  0% { transform: translateX(-150%); }
-  100% { transform: translateX(150%); }
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(120%); }
 }
 
-.animate-shimmer {
-  animation: shimmer 1.5s infinite;
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-10px); }
 }
 
-@keyframes slide-in {
-  0% { transform: translateX(100%); opacity: 0; }
-  100% { transform: translateX(0); opacity: 1; }
+@keyframes scanBeam {
+  0% { top: 0%; opacity: 0; }
+  15% { opacity: 0.9; }
+  85% { opacity: 0.9; }
+  100% { top: 100%; opacity: 0; }
 }
-.animate-slide-in {
-  animation: slide-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-@keyframes progress {
+
+@keyframes progressShrink {
   0% { transform: scaleX(1); }
   100% { transform: scaleX(0); }
 }
+
+.animate-shimmer {
+  animation: shimmer 2.2s infinite;
+}
+
+.animate-float-slow {
+  animation: floatSlow 6s ease-in-out infinite;
+}
+
+.animate-scan-beam {
+  animation: scanBeam 2.4s ease-in-out infinite;
+}
+
 .animate-progress-bar {
-  animation: progress 5s linear forwards;
-}
-.clip-path-octagon {
-  clip-path: polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%);
+  animation: progressShrink 5s linear forwards;
 }
 
-@keyframes spin-slow {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-@keyframes slide-right {
-  0% { left: -50%; }
-  100% { left: 150%; }
-}
-@keyframes progress-loading {
-  0% { width: 0%; left: 0; }
-  50% { width: 60%; }
-  100% { width: 100%; }
-}
-.animate-spin-slow {
-  animation: spin-slow 8s linear infinite;
-}
-.animate-slide-right {
-  animation: slide-right 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-.animate-progress-loading {
-  animation: progress-loading 2s ease-in-out infinite;
+/* Custom sleek dark scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
 }
 
-@keyframes scan {
-  0% { top: -10%; opacity: 0; }
-  10% { opacity: 1; }
-  90% { opacity: 1; }
-  100% { top: 110%; opacity: 0; }
+::-webkit-scrollbar-track {
+  background: #06070c;
 }
 
-.gpu-boost {
-  will-change: transform, opacity;
-  transform: translateZ(0);
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.2);
+  border-radius: 9999px;
 }
 
-/* Hides the number input arrows in Chrome, Safari, Edge */
-input[type=number]::-webkit-inner-spin-button, 
-input[type=number]::-webkit-outer-spin-button { 
-  -webkit-appearance: none; 
-  margin: 0; 
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(129, 140, 248, 0.45);
 }
-/* Hides the number input arrows in Firefox */
-input[type=number] {
+
+/* Hide number input arrows */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
   -moz-appearance: textfield;
   appearance: textfield;
-}
-.clip-path-hexagon {
-   clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
 }
