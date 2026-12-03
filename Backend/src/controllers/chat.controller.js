@@ -11,6 +11,11 @@ import FormData from "form-data";
 import fs from "fs";
 import fetch from "node-fetch";
 import { LLMModel } from "../utils/openRouter.js";
+import {
+  chatsCreatedTotal,
+  dependencyDurationSeconds,
+  dependencyErrorsTotal,
+} from "../utils/metrics.js";
 
 export const addChat = asyncHandler(async (req, res) => {
   const image = req?.file?.path;
@@ -18,41 +23,65 @@ export const addChat = asyncHandler(async (req, res) => {
 
   const form = new FormData();
   form.append("image", fs.createReadStream(image));
-  let caption = await fetch(`${process.env.MODEL_API}/caption`, {
-    method: "POST",
-    body: form,
+  const endModelTimer = dependencyDurationSeconds.startTimer({
+    dependency: "model_api",
   });
-  caption = await caption.json();
-  if (caption.status != 200)
+  let caption;
+  try {
+    const captionResp = await fetch(`${process.env.MODEL_API}/caption`, {
+      method: "POST",
+      body: form,
+    });
+    caption = await captionResp.json();
+  } catch (err) {
+    dependencyErrorsTotal.inc({ dependency: "model_api" });
+    throw err;
+  } finally {
+    endModelTimer();
+  }
+  if (caption.status != 200) {
+    dependencyErrorsTotal.inc({ dependency: "model_api" });
     throw new ApiError(400, "Caption Must be Required");
+  }
+
+  const endOpenRouterTimer = dependencyDurationSeconds.startTimer({
+    dependency: "openrouter",
+  });
   const LLMResponse = await LLMModel(
     `Rephrase and Emphasize this: ${caption?.caption}`
   );
-  if (!LLMResponse)
+  endOpenRouterTimer();
+  if (!LLMResponse) {
+    dependencyErrorsTotal.inc({ dependency: "openrouter" });
     throw new ApiError(500, "Unable to Generate Enhanced Caption");
+  }
 
+  const endCloudinaryTimer = dependencyDurationSeconds.startTimer({
+    dependency: "cloudinary",
+  });
   const cloudImage = await uploadToCloudinary(image);
-  if (!cloudImage)
+  endCloudinaryTimer();
+  if (!cloudImage) {
+    dependencyErrorsTotal.inc({ dependency: "cloudinary" });
     throw new ApiError(500, "Unable to Upload Image on Cloudinary");
+  }
 
-  fetch(
-    `${process.env.MODEL_API}/update-dataset`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        url: cloudImage?.url,
-      }),
-    }
-  )
-  .then(() => {
-    console.log("Database Updated Successfully");
+  fetch(`${process.env.MODEL_API}/update-dataset`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      url: cloudImage?.url,
+    }),
   })
-  .catch(() => {
-    console.log("Error in Updating Database");
-  })
+    .then(() => {
+      console.log("Database Updated Successfully");
+    })
+    .catch(() => {
+      dependencyErrorsTotal.inc({ dependency: "model_api_dataset_sync" });
+      console.log("Error in Updating Database");
+    });
 
   const chat = await Chat.create({
     name: req?.file?.filename,
@@ -75,6 +104,9 @@ export const addChat = asyncHandler(async (req, res) => {
     );
     if (!user) throw new ApiError(500, "Unable to Update User History");
   }
+  chatsCreatedTotal.inc({
+    user_type: req?.user?._id ? "authenticated" : "guest",
+  });
   res.status(200).json(new ApiResponse(200, "Chat is Created", chat));
 });
 

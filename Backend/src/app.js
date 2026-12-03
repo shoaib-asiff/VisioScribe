@@ -1,9 +1,14 @@
 import { ApiError } from "./utils/ApiError.js";
+import { metricsEndpoint, metricsMiddleware } from "./utils/metrics.js";
 import express from "express";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 
 const app = express();
+
+// Prometheus HTTP instrumentation & scrape endpoint
+app.use(metricsMiddleware);
+app.get("/metrics", metricsEndpoint);
 
 // Middlewares
 app.use(
