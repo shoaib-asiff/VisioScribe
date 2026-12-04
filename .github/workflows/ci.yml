@@ -82,7 +82,6 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.10"
-          cache: pip
 
       - name: Install lightweight CI dependencies
         run: |
@@ -91,6 +90,21 @@ jobs:
             "flask>=3.0.0" "flask-cors>=4.0.0" "requests>=2.31.0" \
             "python-dotenv>=1.0.0" "pyyaml>=6.0.0" \
             "prometheus-client>=0.20.0" "evidently>=0.7.0" "pytest>=8.0.0"
+
+      - name: Prepare dataset for CI (bootstrap when DVC raw CSV is gitignored)
+        run: |
+          if [ ! -f data/raw/dataset.csv ]; then
+            mkdir -p data/raw
+            cat << 'EOF' > data/raw/dataset.csv
+          image_url,caption
+          https://images.unsplash.com/photo-1546527868-ccb7ee7dfa6a,A golden retriever puppy sitting outdoors in green grass
+          https://images.unsplash.com/photo-1518791841217-8f162f1e1131,A curious brown tabby cat looking directly into the camera
+          https://images.unsplash.com/photo-1506744038136-46273834b3fb,A scenic landscape view of mountains reflecting on a calm lake
+          https://images.unsplash.com/photo-1472214103451-9374bd1c798e,A lush green valley illuminated by morning golden sunlight
+          https://images.unsplash.com/photo-1507525428034-b723cf961d3e,A peaceful tropical beach with turquoise ocean water and white sand
+          EOF
+            echo "Bootstrapped CI dataset.csv with 5 baseline validation rows."
+          fi
 
       - name: Run data validation
         run: python src/validate_data.py --input data/raw/dataset.csv --output data/processed/clean_dataset.csv
