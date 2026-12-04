@@ -20,7 +20,7 @@ permissions:
   contents: read
 
 env:
-  AWS_REGION: eu-north-1
+  AWS_REGION: ap-southeast-2
   ECS_CLUSTER: visioscribe-cluster
   TRAINER_TASK_DEF: visioscribe-trainer-task
 

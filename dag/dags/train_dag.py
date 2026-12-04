@@ -4,7 +4,7 @@ from airflow import DAG
 from airflow.providers.amazon.aws.operators.ecs import EcsRunTaskOperator
 from airflow.operators.python import PythonOperator # <--- Changed import
 
-AWS_REGION = "eu-north-1"
+AWS_REGION = "ap-southeast-2"
 CLUSTER_NAME = "visioscribe-cluster"
 TRAINER_TASK_DEF = "visioscribe-trainer-task:1"
 MODEL_SERVICE = "visioscribe-model-service-1"

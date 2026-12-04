@@ -1,4 +1,4 @@
-name: CD — Build & Deploy to AWS (ECR + ECS / EC2)
+name: CD — Build & Deploy to AWS (ECR + ECS Fargate)
 
 on:
   workflow_run:
@@ -15,14 +15,13 @@ on:
         options:
           - ecr-only
           - ecs
-          - ec2
 
 permissions:
   id-token: write
   contents: read
 
 env:
-  AWS_REGION: eu-north-1
+  AWS_REGION: ap-southeast-2
   ECS_CLUSTER: visioscribe-cluster
 
 jobs:
@@ -192,46 +191,3 @@ jobs:
             --cluster "$ECS_CLUSTER" \
             --services visioscribe-frontend visioscribe-backend visioscribe-model-service-1 \
             --region "$AWS_REGION"
-
-  deploy-ec2:
-    name: Deploy Updated Stack to AWS EC2 (Docker Compose)
-    needs: build-and-push-ecr
-    runs-on: ubuntu-latest
-    if: >-
-      needs.build-and-push-ecr.outputs.has_aws == 'true' &&
-      ((github.event_name == 'workflow_dispatch' && inputs.deploy_target == 'ec2') ||
-      (github.event_name != 'workflow_dispatch' && vars.DEPLOY_TARGET == 'ec2'))
-    steps:
-      - name: Check EC2 SSH secrets
-        id: check-ec2
-        env:
-          EC2_HOST_VAL: ${{ secrets.EC2_HOST }}
-          EC2_KEY_VAL: ${{ secrets.EC2_SSH_KEY }}
-        run: |
-          if [ -n "$EC2_HOST_VAL" ] && [ -n "$EC2_KEY_VAL" ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "EC2_HOST or EC2_SSH_KEY not configured. Skipping EC2 deployment."
-          fi
-
-      - name: Deploy over SSH to EC2
-        if: steps.check-ec2.outputs.ready == 'true'
-        uses: appleboy/ssh-action@v1.2.0
-        with:
-          host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USER || 'ubuntu' }}
-          key: ${{ secrets.EC2_SSH_KEY }}
-          script: |
-            set -e
-            cd ~/VisioScribe
-            git pull origin main
-            export ECR_URI="${{ needs.build-and-push-ecr.outputs.ecr_registry }}"
-            export IMAGE_TAG="${{ needs.build-and-push-ecr.outputs.image_tag }}"
-            aws ecr get-login-password --region eu-north-1 | docker login --username AWS --password-stdin "$ECR_URI"
-            docker compose -f docker-compose.prod.yml pull
-            docker compose -f docker-compose.prod.yml up -d
-            sleep 5
-            curl -fsS http://127.0.0.1:4000/api/v1/health/health-check
-            curl -fsS http://127.0.0.1:5001/health
-            docker image prune -f

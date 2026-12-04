@@ -17,7 +17,7 @@
   "containerDefinitions": [
     {
       "name": "model",
-      "image": "${AWS_ACCOUNT_ID}.dkr.ecr.eu-north-1.amazonaws.com/visioscribe/model:latest",
+      "image": "${AWS_ACCOUNT_ID}.dkr.ecr.ap-southeast-2.amazonaws.com/visioscribe/model:latest",
       "essential": true,
       "portMappings": [
         {
@@ -44,8 +44,8 @@
         { "name": "DATASET_CSV_PATH", "value": "dataset.csv" }
       ],
       "secrets": [
-        { "name": "DAGSHUB_TOKEN", "valueFrom": "arn:aws:secretsmanager:eu-north-1:${AWS_ACCOUNT_ID}:secret:visioscribe/prod:DAGSHUB_TOKEN::" },
-        { "name": "OPEN_ROUTER_API_KEY", "valueFrom": "arn:aws:secretsmanager:eu-north-1:${AWS_ACCOUNT_ID}:secret:visioscribe/prod:OPEN_ROUTER_API_KEY::" }
+        { "name": "DAGSHUB_TOKEN", "valueFrom": "arn:aws:secretsmanager:ap-southeast-2:${AWS_ACCOUNT_ID}:secret:visioscribe/prod:DAGSHUB_TOKEN::" },
+        { "name": "OPEN_ROUTER_API_KEY", "valueFrom": "arn:aws:secretsmanager:ap-southeast-2:${AWS_ACCOUNT_ID}:secret:visioscribe/prod:OPEN_ROUTER_API_KEY::" }
       ],
       "healthCheck": {
         "command": ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:5001/health')\" || exit 1"],
@@ -58,7 +58,7 @@
         "logDriver": "awslogs",
         "options": {
           "awslogs-group": "/ecs/visioscribe/model",
-          "awslogs-region": "eu-north-1",
+          "awslogs-region": "ap-southeast-2",
           "awslogs-stream-prefix": "ecs"
         }
       }

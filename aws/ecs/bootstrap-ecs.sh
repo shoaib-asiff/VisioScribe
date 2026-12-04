@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# VisioScribe AWS ECS Fargate Bootstrap Script (designed for AWS CloudShell in eu-north-1)
+# VisioScribe AWS ECS Fargate Bootstrap Script (designed for AWS CloudShell in ap-southeast-2)
 # Creates ECR repos, CloudWatch log groups, ECS cluster with Service Connect,
 # and registers all 5 Fargate task definitions.
 
 set -euo pipefail
 
-export AWS_REGION="${AWS_REGION:-eu-north-1}"
+export AWS_REGION="${AWS_REGION:-ap-southeast-2}"
 export CLUSTER_NAME="${CLUSTER_NAME:-visioscribe-cluster}"
 export NAMESPACE="${NAMESPACE:-visioscribe.local}"
 export AWS_ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"

@@ -8,7 +8,7 @@
   "containerDefinitions": [
     {
       "name": "trainer",
-      "image": "${AWS_ACCOUNT_ID}.dkr.ecr.eu-north-1.amazonaws.com/visioscribe/trainer:latest",
+      "image": "${AWS_ACCOUNT_ID}.dkr.ecr.ap-southeast-2.amazonaws.com/visioscribe/trainer:latest",
       "essential": true,
       "environment": [
         { "name": "DAGSHUB_REPO_OWNER", "value": "shoaib-asiff" },
@@ -21,13 +21,13 @@
         { "name": "NUM_EPOCHS", "value": "1" }
       ],
       "secrets": [
-        { "name": "DAGSHUB_TOKEN", "valueFrom": "arn:aws:secretsmanager:eu-north-1:${AWS_ACCOUNT_ID}:secret:visioscribe/prod:DAGSHUB_TOKEN::" }
+        { "name": "DAGSHUB_TOKEN", "valueFrom": "arn:aws:secretsmanager:ap-southeast-2:${AWS_ACCOUNT_ID}:secret:visioscribe/prod:DAGSHUB_TOKEN::" }
       ],
       "logConfiguration": {
         "logDriver": "awslogs",
         "options": {
           "awslogs-group": "/ecs/visioscribe/trainer",
-          "awslogs-region": "eu-north-1",
+          "awslogs-region": "ap-southeast-2",
           "awslogs-stream-prefix": "ecs"
         }
       }
