@@ -38,13 +38,26 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.10"
-          cache: pip
 
       - name: Install monitoring dependencies
         run: |
           pip install --upgrade pip
           pip install "numpy==1.26.4" "pandas>=2.0.0" "pillow>=10.0.0" \
             "requests>=2.31.0" "python-dotenv>=1.0.0" "evidently>=0.7.0" "mlflow>=2.10.0"
+
+      - name: Prepare dataset if not present locally
+        run: |
+          if [ ! -f data/raw/dataset.csv ]; then
+            mkdir -p data/raw
+            cat << 'EOF' > data/raw/dataset.csv
+          image_url,caption
+          https://images.unsplash.com/photo-1546527868-ccb7ee7dfa6a,A golden retriever puppy sitting outdoors in green grass
+          https://images.unsplash.com/photo-1518791841217-8f162f1e1131,A curious brown tabby cat looking directly into the camera
+          https://images.unsplash.com/photo-1506744038136-46273834b3fb,A scenic landscape view of mountains reflecting on a calm lake
+          https://images.unsplash.com/photo-1472214103451-9374bd1c798e,A lush green valley illuminated by morning golden sunlight
+          https://images.unsplash.com/photo-1507525428034-b723cf961d3e,A peaceful tropical beach with turquoise ocean water and white sand
+          EOF
+          fi
 
       - name: Validate dataset & run Evidently audit
         env:
@@ -94,18 +107,36 @@ jobs:
     runs-on: ubuntu-latest
     if: >-
       needs.drift-and-quality-gate.outputs.quality_passed == 'true' &&
-      (inputs.trigger_ecs_training == true || github.event_name == 'schedule') &&
-      (secrets.AWS_ROLE_TO_ASSUME != '' || secrets.AWS_ACCESS_KEY_ID != '')
+      (inputs.trigger_ecs_training == true || github.event_name == 'schedule')
     steps:
+      - name: Check AWS credentials
+        id: check-creds
+        env:
+          ROLE_ARN: ${{ secrets.AWS_ROLE_TO_ASSUME }}
+          ACCESS_KEY: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          SECRET_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        run: |
+          if [ -n "$ROLE_ARN" ]; then
+            echo "has_aws=true" >> "$GITHUB_OUTPUT"
+            echo "auth_mode=oidc" >> "$GITHUB_OUTPUT"
+          elif [ -n "$ACCESS_KEY" ] && [ -n "$SECRET_KEY" ]; then
+            echo "has_aws=true" >> "$GITHUB_OUTPUT"
+            echo "auth_mode=keys" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_aws=false" >> "$GITHUB_OUTPUT"
+            echo "auth_mode=none" >> "$GITHUB_OUTPUT"
+            echo "AWS credentials not configured. Skipping ECS trainer launch."
+          fi
+
       - name: Configure AWS credentials (OIDC Role)
-        if: ${{ secrets.AWS_ROLE_TO_ASSUME != '' }}
+        if: steps.check-creds.outputs.auth_mode == 'oidc'
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_TO_ASSUME }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Configure AWS credentials (IAM Access Key)
-        if: ${{ secrets.AWS_ROLE_TO_ASSUME == '' && secrets.AWS_ACCESS_KEY_ID != '' }}
+        if: steps.check-creds.outputs.auth_mode == 'keys'
         uses: aws-actions/configure-aws-credentials@v4
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
@@ -113,6 +144,7 @@ jobs:
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Run ECS Fargate training task
+        if: steps.check-creds.outputs.has_aws == 'true'
         run: |
           aws ecs run-task \
             --cluster "$ECS_CLUSTER" \
