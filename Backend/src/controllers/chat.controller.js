@@ -48,7 +48,7 @@ export const addChat = asyncHandler(async (req, res) => {
     dependency: "openrouter",
   });
   const LLMResponse = await LLMModel(
-    `Rephrase and Emphasize this: ${caption?.caption}`
+    `Rewrite this image description into a single vivid, natural, concise sentence. Output ONLY the final caption sentence with no introductory text, quotes, bullet points, or multiple options: ${caption?.caption}`
   );
   endOpenRouterTimer();
   const enhancedCaption = LLMResponse?.choices?.[0]?.message?.content;
