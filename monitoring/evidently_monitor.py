@@ -236,15 +236,22 @@ def run_evidently_monitoring(
         if os.path.exists(production_logs_path) and os.path.getsize(production_logs_path) > 0:
             curr_df = pd.read_csv(production_logs_path)
             if "endpoint" in curr_df.columns:
-                caption_rows = curr_df[curr_df["endpoint"] == "/caption"]
+                caption_rows = curr_df[curr_df["endpoint"].isin(["/caption", "/predict"])]
                 if not caption_rows.empty:
                     curr_df = caption_rows.reset_index(drop=True)
-        else:
+        elif os.path.exists(dataset_path):
             # Bootstrap from current raw dataset until live traffic arrives
             effective_mode = "dataset_bootstrap"
             curr_df = _dataset_csv_to_features(dataset_path, offline=offline)
-    else:
+        else:
+            # Fresh cloud container with no DVC raw CSV or live traffic yet
+            effective_mode = "reference_bootstrap"
+            curr_df = ref_df.copy()
+    elif os.path.exists(dataset_path):
         curr_df = _dataset_csv_to_features(dataset_path, offline=offline)
+    else:
+        effective_mode = "reference_bootstrap"
+        curr_df = ref_df.copy()
 
     if curr_df.empty:
         curr_df = ref_df.head(5).copy()
