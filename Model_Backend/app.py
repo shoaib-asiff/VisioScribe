@@ -118,34 +118,45 @@ def _trigger_background_evidently_refresh() -> None:
 _init_monitoring_baseline()
 
 
+_blip_init_lock = threading.Lock()
+
+
 def get_caption_generator():
-    """Lazy load CaptionGenerator from Model_Trainer."""
+    """Load CaptionGenerator from Model_Trainer (thread-safe)."""
     global blip_generator, blip_loaded
     if not blip_loaded:
-        try:
-            logger.info("Initializing BLIP CaptionGenerator from Model_Trainer...")
-            dagshub_owner = os.getenv("DAGSHUB_REPO_OWNER", "shoaib-asiff")
-            dagshub_token = os.getenv("DAGSHUB_TOKEN", "")
-            if dagshub_token:
-                os.environ.setdefault("MLFLOW_TRACKING_USERNAME", dagshub_owner)
-                os.environ.setdefault("MLFLOW_TRACKING_PASSWORD", dagshub_token)
+        with _blip_init_lock:
+            if not blip_loaded:
+                try:
+                    logger.info("Initializing BLIP CaptionGenerator from Model_Trainer...")
+                    dagshub_owner = os.getenv("DAGSHUB_REPO_OWNER", "shoaib-asiff")
+                    dagshub_token = os.getenv("DAGSHUB_TOKEN", "")
+                    if dagshub_token:
+                        os.environ.setdefault("MLFLOW_TRACKING_USERNAME", dagshub_owner)
+                        os.environ.setdefault("MLFLOW_TRACKING_PASSWORD", dagshub_token)
 
-            from captiongenerator_model import CaptionGenerator
+                    from captiongenerator_model import CaptionGenerator
 
-            blip_generator = CaptionGenerator()
-            blip_generator.load_context({})
-            blip_loaded = True
-            BLIP_LOADED_GAUGE.set(1)
-            logger.info("BLIP CaptionGenerator initialized successfully.")
-        except Exception as exc:
-            logger.warning("Could not initialize full BLIP weights (running with heuristic fallback): %s", exc)
-            blip_loaded = False
-            BLIP_LOADED_GAUGE.set(0)
+                    blip_generator = CaptionGenerator()
+                    blip_generator.load_context({})
+                    blip_loaded = True
+                    BLIP_LOADED_GAUGE.set(1)
+                    logger.info("BLIP CaptionGenerator initialized successfully.")
+                except Exception as exc:
+                    logger.warning(
+                        "Could not initialize full BLIP weights (running with heuristic fallback): %s",
+                        exc,
+                    )
+                    blip_loaded = False
+                    BLIP_LOADED_GAUGE.set(0)
     return blip_generator
 
 
-if os.getenv("SKIP_BLIP_LOAD", "").lower() not in ("1", "true", "yes") and os.getenv("PRELOAD_BLIP", "1").lower() in ("1", "true", "yes"):
-    get_caption_generator()
+if os.getenv("SKIP_BLIP_LOAD", "").lower() not in ("1", "true", "yes") and os.getenv(
+    "PRELOAD_BLIP", "1"
+).lower() in ("1", "true", "yes"):
+    # Load BLIP in background so Gunicorn binds :5001 immediately for App Runner / ALB health checks
+    threading.Thread(target=get_caption_generator, daemon=True).start()
 
 
 @app.before_request
