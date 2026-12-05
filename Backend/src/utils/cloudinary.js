@@ -1,6 +1,7 @@
 import { v2 as cloudinary } from "cloudinary";
 import fs from "fs";
 import dotenv from "dotenv";
+import { ApiError } from "./ApiError.js";
 
 dotenv.config({
   path: "./.env",
@@ -20,12 +21,12 @@ export async function uploadToCloudinary(filePath) {
       resource_type: "auto",
     });
 
-    fs.unlinkSync(filePath);
+    if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
     console.log("File Uploaded To Cloudinary");
     return response;
   } catch (error) {
-    fs.unlinkSync(filePath);
-    throw "Error in Uploading to CLoudinary";
+    if (filePath && fs.existsSync(filePath)) fs.unlinkSync(filePath);
+    throw new ApiError(500, error?.message || "Error uploading image to Cloudinary");
   }
 }
 
