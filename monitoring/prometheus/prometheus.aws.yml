@@ -1,0 +1,32 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    project: "visioscribe"
+    environment: "aws-ecs"
+
+rule_files:
+  - /etc/prometheus/alert_rules.yml
+
+scrape_configs:
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: "visioscribe-model-backend"
+    scheme: https
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["vi-0c16245d886c412b8b31d54d2d6b8442.ecs.ap-southeast-2.on.aws"]
+        labels:
+          service: "model-backend"
+          component: "ml-inference"
+
+  - job_name: "visioscribe-node-backend"
+    scheme: https
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["vi-4fa656c9ff594933b2ee9584197b6c13.ecs.ap-southeast-2.on.aws"]
+        labels:
+          service: "express-backend"
+          component: "api-gateway"
