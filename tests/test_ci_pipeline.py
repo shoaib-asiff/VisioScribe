@@ -158,8 +158,10 @@ class TestVisioScribeCI(unittest.TestCase):
             "params.yaml",
             "monitoring/prometheus/prometheus.yml",
             "monitoring/prometheus/prometheus.docker.yml",
+            "monitoring/prometheus/prometheus.aws.yml",
             "monitoring/prometheus/alert_rules.yml",
             "monitoring/grafana/provisioning/datasources/prometheus.yml",
+            "monitoring/grafana/provisioning/datasources/prometheus.aws.yml",
             "monitoring/grafana/provisioning/dashboards/dashboards.yml",
         ]
         for rel in yaml_files:

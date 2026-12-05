@@ -88,7 +88,7 @@ jobs:
       - name: Ensure ECR repositories exist
         if: steps.check-creds.outputs.has_aws == 'true'
         run: |
-          for repo in visioscribe/frontend visioscribe/backend visioscribe/model visioscribe/trainer; do
+          for repo in visioscribe/frontend visioscribe/backend visioscribe/model visioscribe/trainer visioscribe/prometheus visioscribe/grafana visioscribe/redis; do
             aws ecr describe-repositories --repository-names "$repo" --region "$AWS_REGION" >/dev/null 2>&1 || \
               aws ecr create-repository --repository-name "$repo" --region "$AWS_REGION"
           done
@@ -149,6 +149,45 @@ jobs:
             ${{ steps.login-ecr.outputs.registry }}/visioscribe/trainer:latest
           cache-from: type=gha,scope=trainer
           cache-to: type=gha,mode=max,scope=trainer
+
+      - name: Build & Push Prometheus Image
+        if: steps.check-creds.outputs.has_aws == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: ./monitoring/prometheus
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ steps.login-ecr.outputs.registry }}/visioscribe/prometheus:${{ steps.meta.outputs.tag }}
+            ${{ steps.login-ecr.outputs.registry }}/visioscribe/prometheus:latest
+          cache-from: type=gha,scope=prometheus
+          cache-to: type=gha,mode=max,scope=prometheus
+
+      - name: Build & Push Grafana Image
+        if: steps.check-creds.outputs.has_aws == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: ./monitoring/grafana
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ steps.login-ecr.outputs.registry }}/visioscribe/grafana:${{ steps.meta.outputs.tag }}
+            ${{ steps.login-ecr.outputs.registry }}/visioscribe/grafana:latest
+          cache-from: type=gha,scope=grafana
+          cache-to: type=gha,mode=max,scope=grafana
+
+      - name: Build & Push Redis Image
+        if: steps.check-creds.outputs.has_aws == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: ./monitoring/redis
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ steps.login-ecr.outputs.registry }}/visioscribe/redis:${{ steps.meta.outputs.tag }}
+            ${{ steps.login-ecr.outputs.registry }}/visioscribe/redis:latest
+          cache-from: type=gha,scope=redis
+          cache-to: type=gha,mode=max,scope=redis
 
   deploy-ecs:
     name: Roll Out Updated Services on AWS ECS Fargate
