@@ -1,7 +1,7 @@
 """
 VisioScribe - Model Inference & Dataset Sync Microservice (Flask Backend)
 Exposes:
-  - POST /caption            : Generates caption for uploaded image using BLIP model
+  - POST /caption, /predict  : Generates caption for uploaded image using BLIP model
   - POST /update-dataset     : Uses free LLM via OpenRouter to caption image URL and stores in DagsHub S3
   - GET  /health             : Health check status
   - GET  /metrics            : Prometheus exposition endpoint (service + ML + Evidently drift metrics)
@@ -237,14 +237,16 @@ def serve_evidently_report():
 
 
 @app.route("/caption", methods=["POST"])
+@app.route("/predict", methods=["POST"])
 def generate_caption():
     """
     Generate an image caption from uploaded image file.
-    Expected by Backend chat.controller.js via multipart/form-data with key 'image'.
+    Exposed on both /caption (frontend/backend) and /predict (standard inference API).
+    Expected via multipart/form-data with key 'image'.
     Returns: { "status": 200, "caption": "..." }
     """
     global _inference_count
-    logger.info("Received request on /caption")
+    logger.info("Received request on %s", request.path)
 
     if "image" not in request.files:
         logger.warning("No 'image' key found in request.files")
@@ -288,7 +290,7 @@ def generate_caption():
         # Record structured telemetry & update Prometheus histograms
         record = log_inference_event(
             caption=caption,
-            endpoint="/caption",
+            endpoint=request.path,
             pil_image=pil_image,
             image_bytes_len=len(img_bytes),
             image_ref="upload",

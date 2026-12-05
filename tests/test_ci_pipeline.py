@@ -85,6 +85,22 @@ class TestVisioScribeCI(unittest.TestCase):
             self.assertIn("fallback_caption_ratio", summary)
             self.assertGreaterEqual(summary["current_rows"], 1)
 
+            # Verify fresh cloud container fallback (no logs and no raw dataset CSV)
+            missing_html = os.path.join(tmpdir, "fresh.html")
+            missing_json = os.path.join(tmpdir, "fresh.json")
+            fresh_summary = run_evidently_monitoring(
+                mode="production",
+                production_logs_path=os.path.join(tmpdir, "nonexistent_logs.csv"),
+                dataset_path=os.path.join(tmpdir, "nonexistent_dataset.csv"),
+                html_output=missing_html,
+                json_output=missing_json,
+                offline=True,
+                log_mlflow=False,
+            )
+            self.assertTrue(os.path.exists(missing_html))
+            self.assertEqual(fresh_summary["mode"], "reference_bootstrap")
+            self.assertGreaterEqual(fresh_summary["current_rows"], 1)
+
     def test_flask_model_backend_endpoints(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             os.environ["PRODUCTION_LOGS_PATH"] = os.path.join(tmpdir, "prod_logs.csv")
@@ -106,6 +122,17 @@ class TestVisioScribeCI(unittest.TestCase):
             )
             self.assertEqual(r_cap.status_code, 200)
             self.assertIn("caption", r_cap.get_json())
+
+            buf2 = io.BytesIO()
+            Image.new("RGB", (512, 512), color=(90, 120, 140)).save(buf2, format="JPEG")
+            buf2.seek(0)
+            r_pred = client.post(
+                "/predict",
+                data={"image": (buf2, "ci_predict.jpg")},
+                content_type="multipart/form-data",
+            )
+            self.assertEqual(r_pred.status_code, 200)
+            self.assertIn("caption", r_pred.get_json())
 
             r_metrics = client.get("/metrics")
             self.assertEqual(r_metrics.status_code, 200)
