@@ -50,9 +50,15 @@ axiosInstance.interceptors.response.use(
       return Promise.reject(error);
     }
 
+    const status = error?.response?.status || error?.status;
+    const fallbackMessage =
+      status === 413
+        ? "Image file is too large. Please upload an image under 15 MB."
+        : "Something went wrong. Please try again.";
+
     return Promise.reject({
-      status: error?.response?.status || error?.status,
-      message: error?.response?.data?.message || "Something went wrong. Please try again.",
+      status,
+      message: error?.response?.data?.message || fallbackMessage,
       data: [],
     });
   }

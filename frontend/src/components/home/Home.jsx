@@ -99,7 +99,6 @@ export function Home() {
   const [isCapturing, setIsCapturing] = useState(false);
   const [mirrored, setMirrored] = useState(true);
   const [image, setImage] = useState(null);
-  const [isCaptured, setIsCaptured] = useState(false);
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [loadingSample, setLoadingSample] = useState(null);
@@ -137,7 +136,6 @@ export function Home() {
     const objectUrl = URL.createObjectURL(file);
     setImage(file);
     setPreview(objectUrl);
-    setIsCaptured(false);
     setIsCapturing(false);
     setError("");
     inspectImageDimensions(objectUrl, file.name, file.size);
@@ -156,7 +154,6 @@ export function Home() {
       const objectUrl = URL.createObjectURL(file);
       setImage(file);
       setPreview(objectUrl);
-      setIsCaptured(false);
       setIsCapturing(false);
       inspectImageDimensions(objectUrl, file.name, file.size);
     } catch {
@@ -183,18 +180,17 @@ export function Home() {
       setError("Camera feed is still initializing. Please try again.");
       return;
     }
-    setIsCaptured(true);
+    const blob = dataURLtoBlob(screenshot);
     setPreview(screenshot);
-    setImage(screenshot);
+    setImage(blob);
     setIsCapturing(false);
-    inspectImageDimensions(screenshot, "camera-capture.jpg", 0);
-  }, []);
+    inspectImageDimensions(screenshot, "camera-capture.jpg", blob.size);
+  }, [dataURLtoBlob]);
 
   const resetPreview = () => {
     setPreview(null);
     setImage(null);
     setImageMeta(null);
-    setIsCaptured(false);
     setError("");
   };
 
@@ -203,11 +199,7 @@ export function Home() {
     setIsLoading(true);
     setError("");
 
-    let imageBlob = image;
-    if (isCaptured) {
-      imageBlob = dataURLtoBlob(image);
-      setIsCaptured(false);
-    }
+    const imageBlob = typeof image === "string" ? dataURLtoBlob(image) : image;
 
     const formData = new FormData();
     formData.append(
