@@ -89,7 +89,10 @@ jobs:
           pip install "numpy==1.26.4" "pandas>=2.0.0" "pillow>=10.0.0" \
             "flask>=3.0.0" "flask-cors>=4.0.0" "requests>=2.31.0" \
             "python-dotenv>=1.0.0" "pyyaml>=6.0.0" \
-            "prometheus-client>=0.20.0" "evidently>=0.7.0" "pytest>=8.0.0"
+            "prometheus-client>=0.20.0" "evidently>=0.7.0" "pytest>=8.0.0" "ruff>=0.8.0"
+
+      - name: Lint Python codebase (Ruff)
+        run: ruff check src monitoring Model_Backend tests
 
       - name: Prepare dataset for CI (bootstrap when DVC raw CSV is gitignored)
         run: |

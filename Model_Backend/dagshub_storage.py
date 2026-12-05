@@ -38,12 +38,10 @@ def append_sample_to_dagshub_s3(image_url: str, caption: str) -> dict:
     ]
 
     df = None
-    existing_path = None
     for cand in local_candidates:
         if os.path.exists(cand):
             try:
                 df = pd.read_csv(cand)
-                existing_path = cand
                 break
             except Exception:
                 continue
